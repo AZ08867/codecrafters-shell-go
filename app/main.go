@@ -21,6 +21,9 @@ func main() {
 		if command == "" {
 			continue
 		}
+		if command == "exit" {
+			break
+		}
 		fmt.Println(command + ": command not found")
 	}
 }
