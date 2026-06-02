@@ -4,30 +4,23 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"strings"
 )
 
 func main() {
-	// way 1
-
-	// reader := bufio.NewReader(os.Stdin)
-	// for {
-	// 	fmt.Print("$ ")
-	// 	command, err := reader.ReadString('\n')
-	// 	if err != nil {
-	// 		break
-	// 	}
-	// 	if command == "" {
-	// 		continue
-	// 	}
-	// 	fmt.Println(command[:len(command)-1] + ": command not found")
-	// }
-
-	// way 2
-	fmt.Print("$ ")
-	command, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil {
-		return
+	reader := bufio.NewReader(os.Stdin)
+	for {
+		fmt.Print("$ ")
+		command, err := reader.ReadString('\n')
+		if err != nil {
+			break
+		}
+		// command = command[:len(command)-1] // if use linux
+		// command = strings.TrimRight(command, "\r\n")
+		command = strings.TrimSpace(command)
+		if command == "" {
+			continue
+		}
+		fmt.Println(command + ": command not found")
 	}
-	command = command[:len(command)-1]
-	fmt.Println(command + ": command not found")
 }
