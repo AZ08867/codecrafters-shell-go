@@ -23,5 +23,5 @@ func main() {
 		return
 	}
 	command = command[:len(command)-1]
-	fmt.Println(command + "command not found")
+	fmt.Println(command + ": command not found")
 }
