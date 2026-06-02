@@ -7,6 +7,8 @@ import (
 )
 
 func main() {
+	// way 1
+
 	// reader := bufio.NewReader(os.Stdin)
 	// for {
 	// 	fmt.Print("$ ")
@@ -14,9 +16,13 @@ func main() {
 	// 	if err != nil {
 	// 		break
 	// 	}
-	// 	fmt.Println(command[:len(command)-1] + command + "not found")
+	// 	if command == "" {
+	// 		continue
+	// 	}
+	// 	fmt.Println(command[:len(command)-1] + ": command not found")
 	// }
 
+	// way 2
 	fmt.Print("$ ")
 	command, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil {
