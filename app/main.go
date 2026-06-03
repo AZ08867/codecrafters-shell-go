@@ -32,39 +32,102 @@ func main() {
 		if command == "" {
 			continue
 		}
-		if after, found := strings.CutPrefix(command, "type "); found {
-			target := strings.TrimSpace(after)
-			if target == "" {
-				fmt.Println("type: missing argument")
-				continue
-			}
-			builtinType(target, builtins)
+		args := parseArgs(command)
+		if len(args) == 0 {
 			continue
 		}
-		if command == "pwd" {
+		cmd := args[0]
+		switch cmd {
+		case "exit":
+			return
+		case "echo":
+			builtinEcho(args)
+		case "pwd":
 			builtinPwd()
-			continue
+		case "cd":
+			builtinCd(args)
+		case "type":
+			if len(args) < 2 {
+				fmt.Println("type: missing argument")
+			} else {
+				builtinType(args[1], builtins)
+			}
+		default:
+			executeExternalCommand(args[1], builtins)
 		}
-		if command == "cd" {
-			builtinCd([]string{"cd"})
-			continue
-		}
-		if after, found := strings.CutPrefix(command, "cd "); found {
-			path := strings.TrimSpace(after)
-			builtinCd([]string{"cd", path})
-			continue
-		}
-		if after, found := strings.CutPrefix(command, "echo "); found {
-			// fmt.Println(command[5:])
-			args := strings.TrimSpace(after)
-			fmt.Println(args)
-			continue
-		}
-		if command == "exit" {
-			break
-		}
-		executeExternalCommand(command, builtins)
+
+		// if after, found := strings.CutPrefix(command, "type "); found {
+		// 	target := strings.TrimSpace(after)
+		// 	if target == "" {
+		// 		fmt.Println("type: missing argument")
+		// 		continue
+		// 	}
+		// 	builtinType(target, builtins)
+		// 	continue
+		// }
+		// if command == "pwd" {
+		// 	builtinPwd()
+		// 	continue
+		// }
+		// if command == "cd" {
+		// 	builtinCd([]string{"cd"})
+		// 	continue
+		// }
+		// if after, found := strings.CutPrefix(command, "cd "); found {
+		// 	path := strings.TrimSpace(after)
+		// 	builtinCd([]string{"cd", path})
+		// 	continue
+		// }
+		// if after, found := strings.CutPrefix(command, "echo "); found {
+		// 	// fmt.Println(command[5:])
+		// 	args := strings.TrimSpace(after)
+		// 	fmt.Println(args)
+		// 	continue
+		// }
+		// if command == "exit" {
+		// 	break
+		// }
+		// executeExternalCommand(command, builtins)
 	}
+}
+
+func builtinEcho(args []string) {
+	fmt.Println(strings.Join(args[1:], " "))
+}
+
+func parseArgs(input string) []string {
+	var args []string
+	var current strings.Builder
+	inQuote := false
+	hasArg := false
+	for i := 0; i < len(input); i++ {
+		ch := input[i]
+		if inQuote {
+			if ch == '\'' {
+				inQuote = false
+				hasArg = true
+			} else {
+				current.WriteByte(ch)
+			}
+		} else {
+			if ch == '\'' {
+				inQuote = true
+				hasArg = true
+			} else if ch == ' ' || ch == '\t' {
+				if hasArg || current.Len() > 0 {
+					args = append(args, current.String())
+					current.Reset()
+					hasArg = false
+				}
+			} else {
+				current.WriteByte(ch)
+			}
+		}
+	}
+	if hasArg || current.Len() > 0 {
+		args = append(args, current.String())
+	}
+	return args
 }
 
 func builtinCd(args []string) {
