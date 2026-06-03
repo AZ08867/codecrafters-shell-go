@@ -42,9 +42,21 @@ func main() {
 			}
 			continue
 		}
-		// 4. handle normal command
+		// 4. handle echo command
+		if strings.HasPrefix(command, "echo ") {
+			// fmt.Println(command[5:])
+			args := strings.TrimSpace(strings.TrimPrefix(command, "echo "))
+			fmt.Println(args)
+			continue
+		}
+
+		// 5. handle exit command
+		if command == "exit" {
+			break
+		}
+		// 6. handle normal command
 		if _, ok := builtins[command]; ok {
-			fmt.Printf("%s is a shell builtin\n", command)
+			fmt.Printf("%s is a shell builtin\n", command) // todo
 		} else {
 			fmt.Printf("%s: not found\n", command)
 		}
