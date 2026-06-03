@@ -31,8 +31,8 @@ func main() {
 			continue
 		}
 		// 3. handle type command
-		if strings.HasPrefix(command, "type ") {
-			target := strings.TrimSpace(strings.TrimPrefix(command, "type "))
+		if after, found := strings.CutPrefix(command, "type "); found {
+			target := strings.TrimSpace(after)
 			if target == "" {
 				fmt.Println("type: missing argument")
 				continue
@@ -41,9 +41,9 @@ func main() {
 			continue
 		}
 		// 4. handle echo command
-		if strings.HasPrefix(command, "echo ") {
+		if after, found := strings.CutPrefix(command, "echo "); found {
 			// fmt.Println(command[5:])
-			args := strings.TrimSpace(strings.TrimPrefix(command, "echo "))
+			args := strings.TrimSpace(after)
 			fmt.Println(args)
 			continue
 		}
