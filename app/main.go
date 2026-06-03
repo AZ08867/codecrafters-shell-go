@@ -105,5 +105,5 @@ func isExecutable(path string) bool {
 	if runtime.GOOS == "windows" {
 		return true
 	}
-	return file.Mode().Perm()&0111 != 0
+	return file.Mode().Perm()&0o111 != 0
 }
