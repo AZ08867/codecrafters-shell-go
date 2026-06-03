@@ -18,6 +18,7 @@ func main() {
 		"exit": true,
 		"type": true,
 		"pwd":  true,
+		"cd":   true,
 	}
 	for {
 		fmt.Print("$ ")
@@ -41,7 +42,16 @@ func main() {
 			continue
 		}
 		if command == "pwd" {
-			handlePwd()
+			builtinPwd()
+			continue
+		}
+		if command == "cd" {
+			builtinCd([]string{"cd"})
+			continue
+		}
+		if after, found := strings.CutPrefix(command, "cd "); found {
+			path := strings.TrimSpace(after)
+			builtinCd([]string{"cd", path})
 			continue
 		}
 		if after, found := strings.CutPrefix(command, "echo "); found {
@@ -57,7 +67,22 @@ func main() {
 	}
 }
 
-func handlePwd() {
+func builtinCd(args []string) {
+	if len(args) < 2 {
+		fmt.Println("cd: expected one argument")
+		return
+	}
+	dir := args[1]
+	if err := os.Chdir(dir); err != nil {
+		if os.IsNotExist(err) {
+			fmt.Printf("cd: %s: No such file or directory\n", dir)
+		} else {
+			fmt.Printf("cd: %s: %v\n", dir, err)
+		}
+	}
+}
+
+func builtinPwd() {
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Println("pwd: error")
