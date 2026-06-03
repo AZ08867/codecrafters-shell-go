@@ -40,6 +40,10 @@ func main() {
 			handleType(target, builtins)
 			continue
 		}
+		if command == "pwd" {
+			handlePwd()
+			continue
+		}
 		if after, found := strings.CutPrefix(command, "echo "); found {
 			// fmt.Println(command[5:])
 			args := strings.TrimSpace(after)
@@ -50,10 +54,6 @@ func main() {
 			break
 		}
 		executeExternalCommand(command, builtins)
-		if command == "pwd" {
-			handlePwd()
-			continue
-		}
 	}
 }
 
