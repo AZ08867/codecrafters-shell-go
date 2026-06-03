@@ -17,6 +17,7 @@ func main() {
 		"echo": true,
 		"exit": true,
 		"type": true,
+		"pwd":  true,
 	}
 	for {
 		fmt.Print("$ ")
