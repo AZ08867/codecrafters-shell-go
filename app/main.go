@@ -38,7 +38,7 @@ func main() {
 				fmt.Println("type: missing argument")
 				continue
 			}
-			handleType(target, builtins)
+			builtinType(target, builtins)
 			continue
 		}
 		if command == "pwd" {
@@ -73,6 +73,17 @@ func builtinCd(args []string) {
 		return
 	}
 	dir := args[1]
+	if strings.HasPrefix(dir, "~") {
+		home := os.Getenv("HOME")
+		if home == "" {
+			fmt.Println("cd: HOME not set")
+		}
+		if dir == "~" {
+			dir = home
+		} else {
+			dir = filepath.Join(home, dir[1:])
+		}
+	}
 	if err := os.Chdir(dir); err != nil {
 		if os.IsNotExist(err) {
 			fmt.Printf("cd: %s: No such file or directory\n", dir)
@@ -92,7 +103,7 @@ func builtinPwd() {
 }
 
 // ==================handle type command========================
-func handleType(target string, builtins map[string]bool) {
+func builtinType(target string, builtins map[string]bool) {
 	// 1. whether or not builtin
 	if builtins[target] {
 		fmt.Printf("%s is a shell builtin\n", target)
