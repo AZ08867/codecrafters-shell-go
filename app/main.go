@@ -96,6 +96,7 @@ func executeExternalCommand(cmdLine string, builtins map[string]bool) {
 	}
 
 	cmd := exec.Command(fullPath, args...)
+	cmd.Args = append([]string{command}, args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
