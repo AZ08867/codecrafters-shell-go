@@ -9,6 +9,12 @@ import (
 
 func main() {
 	reader := bufio.NewReader(os.Stdin)
+	// 1. define built-in command
+	builtins := map[string]bool{
+		"echo": true,
+		"exit": true,
+		"type": true,
+	}
 	for {
 		fmt.Print("$ ")
 		command, err := reader.ReadString('\n')
@@ -17,15 +23,30 @@ func main() {
 		}
 		// command = command[:len(command)-1] // if use linux
 		// command = strings.TrimRight(command, "\r\n")
+		// 2. clean input
 		command = strings.TrimSpace(command)
 		if command == "" {
 			continue
-		} else if command == "exit" {
-			break
-		} else if strings.HasPrefix(command, "echo ") {
-			fmt.Println(command[5:])
+		}
+		// 3. handle type command
+		if strings.HasPrefix(command, "type ") {
+			target := strings.TrimSpace(strings.TrimPrefix(command, "type "))
+			if target == "" {
+				fmt.Println("type: missing argument")
+				continue
+			}
+			if builtins[target] {
+				fmt.Printf("%s is a shell builtin\n", target)
+			} else {
+				fmt.Printf("%s: not found\n", target)
+			}
+			continue
+		}
+		// 4. handle normal command
+		if _, ok := builtins[command]; ok {
+			fmt.Printf("%s is a shell builtin\n", command)
 		} else {
-			fmt.Println(command + ": command not found")
+			fmt.Printf("%s: not found\n", command)
 		}
 	}
 }
