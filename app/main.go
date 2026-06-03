@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -35,11 +37,7 @@ func main() {
 				fmt.Println("type: missing argument")
 				continue
 			}
-			if builtins[target] {
-				fmt.Printf("%s is a shell builtin\n", target)
-			} else {
-				fmt.Printf("%s: not found\n", target)
-			}
+			handleType(target, builtins)
 			continue
 		}
 		// 4. handle echo command
@@ -49,16 +47,63 @@ func main() {
 			fmt.Println(args)
 			continue
 		}
-
-		// 5. handle exit command
 		if command == "exit" {
 			break
 		}
-		// 6. handle normal command
 		if _, ok := builtins[command]; ok {
 			fmt.Printf("%s is a shell builtin\n", command) // todo
 		} else {
 			fmt.Printf("%s: not found\n", command)
 		}
+
 	}
+}
+
+func handleType(target string, builtins map[string]bool) {
+	// 1. whether or not builtin
+	if builtins[target] {
+		fmt.Printf("%s is a shell builtin\n", target)
+		return
+	}
+	// 2. get env
+	pathEnv := os.Getenv("PATH")
+	if pathEnv == "" {
+		fmt.Printf("%s: not found\n", target)
+		return
+	}
+	// 3. range path
+	paths := strings.Split(pathEnv, string(os.PathListSeparator))
+	for _, dir := range paths {
+		if dir == "" {
+			continue
+		}
+		fullPath := filepath.Join(dir, target)
+		// for windows
+		if runtime.GOOS == "windows" {
+			candidates := []string{fullPath, fullPath + ".exe", fullPath + ".bat", fullPath + ".cmd"}
+			for _, candidate := range candidates {
+				if isExecutable(candidate) {
+					fmt.Printf("%s is %s\n", target, candidate)
+					return
+				}
+			}
+		} else {
+			if isExecutable(fullPath) {
+				fmt.Printf("%s is %s\n", target, fullPath)
+				return
+			}
+		}
+	}
+	fmt.Printf("%s: not found\n", target)
+}
+
+func isExecutable(path string) bool {
+	file, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return true
+	}
+	return file.Mode().Perm()&0111 != 0
 }
