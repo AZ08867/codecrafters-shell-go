@@ -50,7 +50,20 @@ func main() {
 			break
 		}
 		executeExternalCommand(command, builtins)
+		if command == "pwd" {
+			handlePwd()
+			continue
+		}
 	}
+}
+
+func handlePwd() {
+	cwd, err := os.Getwd()
+	if err != nil {
+		fmt.Println("pwd: error")
+		return
+	}
+	fmt.Println(cwd)
 }
 
 // ==================handle type command========================
