@@ -109,8 +109,9 @@ func findExecutable(target string) string {
 	if pathEnv == "" {
 		return ""
 	}
-	sep := string(os.PathListSeparator)
-	for dir := range strings.SplitSeq(pathEnv, sep) {
+	// sep := string(os.PathListSeparator)
+	// for dir := range strings.SplitSeq(pathEnv, sep) {
+	for _, dir := range strings.Split(pathEnv, string(os.PathListSeparator)) {
 		if dir == "" {
 			continue
 		}
