@@ -109,9 +109,7 @@ func findExecutable(target string) string {
 	if pathEnv == "" {
 		return ""
 	}
-	// sep := string(os.PathListSeparator)
-	// for dir := range strings.SplitSeq(pathEnv, sep) {
-	for _, dir := range strings.Split(pathEnv, string(os.PathListSeparator)) {
+	for dir := range strings.SplitSeq(pathEnv, string(os.PathListSeparator)) {
 		if dir == "" {
 			continue
 		}
@@ -124,15 +122,9 @@ func findExecutable(target string) string {
 					return candidate
 				}
 			}
-		} else if fileExists(fullPath) {
+		} else if isExecutable(fullPath) {
 			return fullPath
 		}
 	}
 	return ""
-}
-
-// auxiliary function
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }
