@@ -78,6 +78,14 @@ func parseArgs(input string) []string {
 				current.WriteByte(ch)
 			}
 		} else if inDoubleQuote {
+			if ch == '\\' && i+1 < len(input) {
+				next := input[i+1]
+				if next == '"' || next == '\\' || next == '$' || next == '`' || next == '\n' {
+					i++
+					current.WriteByte(next)
+					continue
+				}
+			}
 			if ch == '"' {
 				inDoubleQuote = false
 				hasArg = true
