@@ -65,13 +65,21 @@ func builtinEcho(args []string) {
 func parseArgs(input string) []string {
 	var args []string
 	var current strings.Builder
-	inQuote := false
+	inSingleQuote := false
+	inDoubleQuote := false
 	hasArg := false
 	for i := 0; i < len(input); i++ {
 		ch := input[i]
-		if inQuote {
+		if inSingleQuote {
 			if ch == '\'' {
-				inQuote = false
+				inSingleQuote = false
+				hasArg = true
+			} else {
+				current.WriteByte(ch)
+			}
+		} else if inDoubleQuote {
+			if ch == '"' {
+				inDoubleQuote = false
 				hasArg = true
 			} else {
 				current.WriteByte(ch)
@@ -79,7 +87,10 @@ func parseArgs(input string) []string {
 		} else {
 			switch ch {
 			case '\'':
-				inQuote = true
+				inSingleQuote = true
+				hasArg = true
+			case '"':
+				inDoubleQuote = true
 				hasArg = true
 			case ' ', '\t':
 				if hasArg || current.Len() > 0 {
