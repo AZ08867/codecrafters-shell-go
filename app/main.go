@@ -92,6 +92,14 @@ func parseArgs(input string) []string {
 			case '"':
 				inDoubleQuote = true
 				hasArg = true
+			case '\\':
+				if i+1 < len(input) {
+					i++
+					current.WriteByte(input[i])
+				} else {
+					current.WriteByte('\\')
+				}
+				hasArg = true
 			case ' ', '\t':
 				if hasArg || current.Len() > 0 {
 					args = append(args, current.String())
