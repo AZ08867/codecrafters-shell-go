@@ -35,7 +35,7 @@ func main() {
 		}
 		args := parseArgs(command)
 		// 1. 拆分重定向
-		cmdArgs, redirectFile, hasRedirect, isStderr := parseRedirect(args)
+		cmdArgs, redirectFile, hasRedirect, isStderr, isAppend := parseRedirect(args)
 		if len(cmdArgs) == 0 {
 			continue
 		}
@@ -48,7 +48,11 @@ func main() {
 		if hasRedirect {
 			// open file
 			if isStderr {
-				errFile, err = os.Create(redirectFile)
+				if isAppend {
+					errFile, err = os.OpenFile(redirectFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+				} else {
+					errFile, err = os.Create(redirectFile)
+				}
 				if err != nil {
 					fmt.Printf("%s: %v\n", redirectFile, err)
 					continue
@@ -56,8 +60,11 @@ func main() {
 				errOut = errFile
 				defer outFile.Close()
 			} else {
-
-				outFile, err = os.Create(redirectFile)
+				if isAppend {
+					outFile, err = os.OpenFile(redirectFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+				} else {
+					outFile, err = os.Create(redirectFile)
+				}
 				if err != nil {
 					fmt.Printf("%s: %v\n", redirectFile, err)
 					continue
@@ -151,7 +158,12 @@ func parseArgs(input string) []string {
 					current.Reset()
 					hasArg = false
 				}
-				args = append(args, ">")
+				if i+1 < len(input) && input[i+1] == '>' {
+					args = append(args, ">>")
+					i++
+				} else {
+					args = append(args, ">")
+				}
 			default:
 				current.WriteByte(ch)
 			}
@@ -272,24 +284,22 @@ func findExecutable(target string) string {
 	return ""
 }
 
-func parseRedirect(args []string) (cmdArgs []string, redirectFile string, hasRedirect bool, isStderr bool) {
+func parseRedirect(args []string) (cmdArgs []string, redirectFile string, hasRedirect bool, isStderr bool, isAppend bool) {
 	for i, arg := range args {
-		if arg == ">" {
+		if arg == ">" || arg == ">>" {
 			if i+1 < len(args) {
 				cmdArgs = args[:i]
 				redirectFile = args[i+1]
 				hasRedirect = true
+				isAppend = (arg == ">>")
 
 				// 检查 > 前面是不是元素1, 1> == > （重定向stdout）
 				// 检查 > 前面是不是元素2,（重定向stderr）
 				if len(cmdArgs) > 0 {
 					last := cmdArgs[len(cmdArgs)-1]
-					if last == "1" {
+					if last == "1" || last == "2" {
+						isStderr = (last == "2")
 						cmdArgs = cmdArgs[:len(cmdArgs)-1]
-						isStderr = false
-					} else if last == "2" {
-						cmdArgs = cmdArgs[:len(cmdArgs)-1]
-						isStderr = true
 					}
 				}
 				return
@@ -297,5 +307,5 @@ func parseRedirect(args []string) (cmdArgs []string, redirectFile string, hasRed
 			break
 		}
 	}
-	return args, "", false, false
+	return args, "", false, false, false
 }
