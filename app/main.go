@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,33 +34,50 @@ func main() {
 			continue
 		}
 		args := parseArgs(command)
-		if len(args) == 0 {
+		// 1. 拆分重定向
+		cmdArgs, redirectFile, hasRedirect := parseRedirect(args)
+		if len(cmdArgs) == 0 {
 			continue
 		}
-		cmd := args[0]
+		cmd := cmdArgs[0]
+		// 2. 如果有重定向，打开文件
+		var outFile *os.File
+		out := os.Stdout
+		if hasRedirect {
+			// open file
+			outFile, err = os.Create(redirectFile)
+			if err != nil {
+				fmt.Printf("%s: %v\n", redirectFile, err)
+				continue
+			}
+			out = outFile
+			// defer close
+			defer outFile.Close()
+		}
+		// 3. 执行命令， 把输出给outfile
 		switch cmd {
 		case "exit":
 			return
 		case "echo":
-			builtinEcho(args)
+			builtinEcho(cmdArgs, out)
 		case "pwd":
-			builtinPwd()
+			builtinPwd(out)
 		case "cd":
 			builtinCd(args)
 		case "type":
 			if len(args) < 2 {
 				fmt.Println("type: missing argument")
 			} else {
-				builtinType(args[1], builtins)
+				builtinType(args[1], builtins, out)
 			}
 		default:
-			executeExternalCommand(args, builtins)
+			executeExternalCommand(cmdArgs, builtins, out)
 		}
 	}
 }
 
-func builtinEcho(args []string) {
-	fmt.Println(strings.Join(args[1:], " "))
+func builtinEcho(args []string, w io.Writer) {
+	fmt.Fprintln(w, strings.Join(args[1:], " "))
 }
 
 func parseArgs(input string) []string {
@@ -114,6 +132,13 @@ func parseArgs(input string) []string {
 					current.Reset()
 					hasArg = false
 				}
+			case '>':
+				if hasArg || current.Len() > 0 {
+					args = append(args, current.String())
+					current.Reset()
+					hasArg = false
+				}
+				args = append(args, ">")
 			default:
 				current.WriteByte(ch)
 			}
@@ -151,27 +176,27 @@ func builtinCd(args []string) {
 	}
 }
 
-func builtinPwd() {
+func builtinPwd(w io.Writer) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Println("pwd: error")
 		return
 	}
-	fmt.Println(cwd)
+	fmt.Fprintln(w, cwd)
 }
 
 // ==================handle type command========================
-func builtinType(target string, builtins map[string]bool) {
+func builtinType(target string, builtins map[string]bool, w io.Writer) {
 	// 1. whether or not builtin
 	if builtins[target] {
-		fmt.Printf("%s is a shell builtin\n", target)
+		fmt.Fprintf(w, "%s is a shell builtin\n", target)
 		return
 	}
 
 	if fullPath := findExecutable(target); fullPath != "" {
-		fmt.Printf("%s is %s\n", target, fullPath)
+		fmt.Fprintf(w, "%s is %s\n", target, fullPath)
 	} else {
-		fmt.Printf("%s: not found\n", target)
+		fmt.Fprintf(w, "%s: not found\n", target)
 	}
 }
 
@@ -186,7 +211,7 @@ func isExecutable(path string) bool {
 	return file.Mode().Perm()&0o111 != 0
 }
 
-func executeExternalCommand(args []string, builtins map[string]bool) {
+func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer) {
 	if len(args) == 0 {
 		return
 	}
@@ -204,7 +229,7 @@ func executeExternalCommand(args []string, builtins map[string]bool) {
 
 	cmd := exec.Command(fullPath, cmdArgs...)
 	cmd.Args = append([]string{command}, cmdArgs...)
-	cmd.Stdout = os.Stdout
+	cmd.Stdout = w
 	cmd.Stderr = os.Stderr
 	_ = cmd.Run()
 }
@@ -232,4 +257,24 @@ func findExecutable(target string) string {
 		}
 	}
 	return ""
+}
+
+func parseRedirect(args []string) (cmdArgs []string, redirectFile string, hasRedirect bool) {
+	for i, arg := range args {
+		if arg == ">" {
+			if i+1 < len(args) {
+				cmdArgs = args[:i]
+				redirectFile = args[i+1]
+				hasRedirect = true
+
+				// 检查 > 前面是不是元素1
+				if len(cmdArgs) > 0 && cmdArgs[len(cmdArgs)-1] == "1" {
+					cmdArgs = cmdArgs[:len(cmdArgs)-1]
+				}
+				return
+			}
+			break
+		}
+	}
+	return args, "", false
 }
