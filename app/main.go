@@ -53,41 +53,8 @@ func main() {
 				builtinType(args[1], builtins)
 			}
 		default:
-			executeExternalCommand(args[1], builtins)
+			executeExternalCommand(args, builtins)
 		}
-
-		// if after, found := strings.CutPrefix(command, "type "); found {
-		// 	target := strings.TrimSpace(after)
-		// 	if target == "" {
-		// 		fmt.Println("type: missing argument")
-		// 		continue
-		// 	}
-		// 	builtinType(target, builtins)
-		// 	continue
-		// }
-		// if command == "pwd" {
-		// 	builtinPwd()
-		// 	continue
-		// }
-		// if command == "cd" {
-		// 	builtinCd([]string{"cd"})
-		// 	continue
-		// }
-		// if after, found := strings.CutPrefix(command, "cd "); found {
-		// 	path := strings.TrimSpace(after)
-		// 	builtinCd([]string{"cd", path})
-		// 	continue
-		// }
-		// if after, found := strings.CutPrefix(command, "echo "); found {
-		// 	// fmt.Println(command[5:])
-		// 	args := strings.TrimSpace(after)
-		// 	fmt.Println(args)
-		// 	continue
-		// }
-		// if command == "exit" {
-		// 	break
-		// }
-		// executeExternalCommand(command, builtins)
 	}
 }
 
@@ -110,16 +77,17 @@ func parseArgs(input string) []string {
 				current.WriteByte(ch)
 			}
 		} else {
-			if ch == '\'' {
+			switch ch {
+			case '\'':
 				inQuote = true
 				hasArg = true
-			} else if ch == ' ' || ch == '\t' {
+			case ' ', '\t':
 				if hasArg || current.Len() > 0 {
 					args = append(args, current.String())
 					current.Reset()
 					hasArg = false
 				}
-			} else {
+			default:
 				current.WriteByte(ch)
 			}
 		}
@@ -191,13 +159,12 @@ func isExecutable(path string) bool {
 	return file.Mode().Perm()&0o111 != 0
 }
 
-func executeExternalCommand(cmdLine string, builtins map[string]bool) {
-	parts := strings.Fields(cmdLine)
-	if len(parts) == 0 {
+func executeExternalCommand(args []string, builtins map[string]bool) {
+	if len(args) == 0 {
 		return
 	}
-	command := parts[0]
-	args := parts[1:]
+	command := args[0]
+	cmdArgs := args[1:]
 	if builtins[command] {
 		fmt.Printf("%s is a shell builtin\n", command)
 		return
@@ -208,13 +175,11 @@ func executeExternalCommand(cmdLine string, builtins map[string]bool) {
 		return
 	}
 
-	cmd := exec.Command(fullPath, args...)
-	cmd.Args = append([]string{command}, args...)
+	cmd := exec.Command(fullPath, cmdArgs...)
+	cmd.Args = append([]string{command}, cmdArgs...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-
-	if err := cmd.Run(); err != nil {
-	}
+	_ = cmd.Run()
 }
 
 func findExecutable(target string) string {
