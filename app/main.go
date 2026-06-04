@@ -35,7 +35,7 @@ func main() {
 		}
 		args := parseArgs(command)
 		// 1. 拆分重定向
-		cmdArgs, redirectFile, hasRedirect := parseRedirect(args)
+		cmdArgs, redirectFile, hasRedirect, isStderr := parseRedirect(args)
 		if len(cmdArgs) == 0 {
 			continue
 		}
@@ -43,16 +43,29 @@ func main() {
 		// 2. 如果有重定向，打开文件
 		var outFile *os.File
 		out := os.Stdout
+		var errFile *os.File
+		errOut := os.Stderr
 		if hasRedirect {
 			// open file
-			outFile, err = os.Create(redirectFile)
-			if err != nil {
-				fmt.Printf("%s: %v\n", redirectFile, err)
-				continue
+			if isStderr {
+				errFile, err = os.Create(redirectFile)
+				if err != nil {
+					fmt.Printf("%s: %v\n", redirectFile, err)
+					continue
+				}
+				errOut = errFile
+				defer outFile.Close()
+			} else {
+
+				outFile, err = os.Create(redirectFile)
+				if err != nil {
+					fmt.Printf("%s: %v\n", redirectFile, err)
+					continue
+				}
+				out = outFile
+				// defer close
+				defer outFile.Close()
 			}
-			out = outFile
-			// defer close
-			defer outFile.Close()
 		}
 		// 3. 执行命令， 把输出给outfile
 		switch cmd {
@@ -68,10 +81,10 @@ func main() {
 			if len(args) < 2 {
 				fmt.Println("type: missing argument")
 			} else {
-				builtinType(args[1], builtins, out)
+				builtinType(args[1], builtins, out, errOut)
 			}
 		default:
-			executeExternalCommand(cmdArgs, builtins, out)
+			executeExternalCommand(cmdArgs, builtins, out, errOut)
 		}
 	}
 }
@@ -186,7 +199,7 @@ func builtinPwd(w io.Writer) {
 }
 
 // ==================handle type command========================
-func builtinType(target string, builtins map[string]bool, w io.Writer) {
+func builtinType(target string, builtins map[string]bool, w io.Writer, stderr io.Writer) {
 	// 1. whether or not builtin
 	if builtins[target] {
 		fmt.Fprintf(w, "%s is a shell builtin\n", target)
@@ -196,7 +209,7 @@ func builtinType(target string, builtins map[string]bool, w io.Writer) {
 	if fullPath := findExecutable(target); fullPath != "" {
 		fmt.Fprintf(w, "%s is %s\n", target, fullPath)
 	} else {
-		fmt.Fprintf(w, "%s: not found\n", target)
+		fmt.Fprintf(stderr, "%s: not found\n", target)
 	}
 }
 
@@ -211,7 +224,7 @@ func isExecutable(path string) bool {
 	return file.Mode().Perm()&0o111 != 0
 }
 
-func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer) {
+func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer, stderr io.Writer) {
 	if len(args) == 0 {
 		return
 	}
@@ -230,7 +243,7 @@ func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer
 	cmd := exec.Command(fullPath, cmdArgs...)
 	cmd.Args = append([]string{command}, cmdArgs...)
 	cmd.Stdout = w
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = stderr
 	_ = cmd.Run()
 }
 
@@ -259,7 +272,7 @@ func findExecutable(target string) string {
 	return ""
 }
 
-func parseRedirect(args []string) (cmdArgs []string, redirectFile string, hasRedirect bool) {
+func parseRedirect(args []string) (cmdArgs []string, redirectFile string, hasRedirect bool, isStderr bool) {
 	for i, arg := range args {
 		if arg == ">" {
 			if i+1 < len(args) {
@@ -267,14 +280,22 @@ func parseRedirect(args []string) (cmdArgs []string, redirectFile string, hasRed
 				redirectFile = args[i+1]
 				hasRedirect = true
 
-				// 检查 > 前面是不是元素1
-				if len(cmdArgs) > 0 && cmdArgs[len(cmdArgs)-1] == "1" {
-					cmdArgs = cmdArgs[:len(cmdArgs)-1]
+				// 检查 > 前面是不是元素1, 1> == > （重定向stdout）
+				// 检查 > 前面是不是元素2,（重定向stderr）
+				if len(cmdArgs) > 0 {
+					last := cmdArgs[len(cmdArgs)-1]
+					if last == "1" {
+						cmdArgs = cmdArgs[:len(cmdArgs)-1]
+						isStderr = false
+					} else if last == "2" {
+						cmdArgs = cmdArgs[:len(cmdArgs)-1]
+						isStderr = true
+					}
 				}
 				return
 			}
 			break
 		}
 	}
-	return args, "", false
+	return args, "", false, false
 }
