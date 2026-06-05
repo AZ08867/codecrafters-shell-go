@@ -37,7 +37,18 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 			sorted = append(sorted, []rune(remaining))
 		}
 	}
+
+	// sorted列表为空
+	if len(sorted) == 0 && s != "" {
+		// 打印贝尔字符 \x07 (在 Go 中也可以写作 \a)
+		// 注意：需要直接输出到 os.Stdout 刷新终端
+		fmt.Print("\x07")
+		// 返回 nil 和 0，通知 readline 保持原输入不动
+		return nil, 0
+	}
+
 	// 返回匹配的补全列表，以及需要替换/追加的起始偏移量（这里是当前光标位置）
+	// 如果有匹配项，返回匹配的补全列表
 	return sorted, pos
 }
 
