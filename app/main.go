@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -9,11 +8,40 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/chzyer/readline"
 )
 
+// ShellCompleter 实现了 readline.AutoCompleter 接口
+type ShellCompleter struct{}
+
+func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
+	s := string(line[:pos])
+
+	cmds := []string{
+		"echo",
+		"exit",
+	}
+	var sorted [][]rune
+
+	for _, cmd := range cmds {
+		// 检查当前输入是否是内建命令的前缀
+		if strings.HasPrefix(cmd, s) {
+			// 如果已经完全匹配，追加一个空格
+			if cmd == s {
+				sorted = append(sorted, []rune(" "))
+				return sorted, len(s)
+			}
+			// 补全剩余部分，并加上尾随空格
+			remaining := cmd[len(s):] + " "
+			sorted = append(sorted, []rune(remaining))
+		}
+	}
+	// 返回匹配的补全列表，以及需要替换/追加的起始偏移量（这里是当前光标位置）
+	return sorted, pos
+}
+
 func main() {
-	reader := bufio.NewReader(os.Stdin)
-	// 1. define built-in command
 	builtins := map[string]bool{
 		"echo": true,
 		"exit": true,
@@ -21,15 +49,29 @@ func main() {
 		"pwd":  true,
 		"cd":   true,
 	}
+	rl, err := readline.NewEx(&readline.Config{
+		Prompt:       "$ ",
+		AutoComplete: &ShellCompleter{},
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "初始化readline失败: %v\n", err)
+		os.Exit(1)
+	}
+	defer rl.Close()
 	for {
-		fmt.Print("$ ")
-		command, err := reader.ReadString('\n')
+		line, err := rl.Readline()
 		if err != nil {
-			break
+			if err == io.EOF {
+				break
+			}
+			if err == readline.ErrInterrupt {
+				continue
+			}
+			fmt.Fprintf(os.Stderr, "读取输入错误: %v\n", err)
+			continue
 		}
-		// command = command[:len(command)-1] // if use linux
-		// command = strings.TrimRight(command, "\r\n")
-		command = strings.TrimSpace(command)
+
+		command := strings.TrimSpace(line)
 		if command == "" {
 			continue
 		}
@@ -58,7 +100,7 @@ func main() {
 					continue
 				}
 				errOut = errFile
-				defer outFile.Close()
+				defer errFile.Close()
 			} else {
 				if isAppend {
 					outFile, err = os.OpenFile(redirectFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
