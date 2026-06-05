@@ -18,24 +18,30 @@ type ShellCompleter struct{}
 func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	s := string(line[:pos])
 
-	cmds := []string{
-		"echo",
-		"exit",
-	}
-	var sorted [][]rune
-
-	for _, cmd := range cmds {
-		// 检查当前输入是否是内建命令的前缀
+	// 1. 收集所有可能的候选词
+	var candidates []string
+	// 内建命令候选
+	builtins := []string{"echo", "exit"}
+	for _, cmd := range builtins {
 		if strings.HasPrefix(cmd, s) {
-			// 如果已经完全匹配，追加一个空格
-			if cmd == s {
-				sorted = append(sorted, []rune(" "))
-				return sorted, len(s)
-			}
-			// 补全剩余部分，并加上尾随空格
-			remaining := cmd[len(s):] + " "
-			sorted = append(sorted, []rune(remaining))
+			candidates = append(candidates, cmd)
 		}
+	}
+	// 外部可执行文件候选
+	externalCmds := findPathCompletions(s)
+	candidates = append(candidates, externalCmds...)
+
+	// 2. 根据候选词构建补全结果
+	var sorted [][]rune
+	for _, cmd := range candidates {
+		// 如果已经完全匹配，追加一个空格
+		if cmd == s {
+			sorted = append(sorted, []rune(" "))
+			return sorted, len(s)
+		}
+		// 补全剩余部分，并加上尾随空格
+		remaining := cmd[len(s):] + " "
+		sorted = append(sorted, []rune(remaining))
 	}
 
 	// sorted列表为空
@@ -361,4 +367,50 @@ func parseRedirect(args []string) (cmdArgs []string, redirectFile string, hasRed
 		}
 	}
 	return args, "", false, false, false
+}
+
+func findPathCompletions(partial string) []string {
+	var matches []string
+	if partial == "" {
+		return matches
+	}
+	pathEnv := os.Getenv("PATH")
+	if pathEnv == "" {
+		return matches
+	}
+	// use map to remove duplicates
+	seen := make(map[string]bool)
+	for dir := range strings.SplitSeq(pathEnv, string(os.PathListSeparator)) {
+		if dir == "" {
+			continue
+		}
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, file := range files {
+			if file.IsDir() {
+				continue
+			}
+
+			name := file.Name()
+			// for windows
+			if strings.HasPrefix(name, partial) {
+				fullPath := filepath.Join(dir, name)
+				if isExecutable(fullPath) {
+					if runtime.GOOS == "windows" {
+						lowerName := strings.ToLower(name)
+						if strings.HasSuffix(lowerName, ".exe") || strings.HasSuffix(lowerName, ".bat") || strings.HasSuffix(lowerName, ".cmd") {
+							name = name[:strings.LastIndex(name, ".")]
+						}
+					}
+				}
+				if !seen[name] {
+					seen[name] = true
+					matches = append(matches, name)
+				}
+			}
+		}
+	}
+	return matches
 }
