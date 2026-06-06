@@ -7,21 +7,37 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/chzyer/readline"
 )
 
 // ShellCompleter 实现了 readline.AutoCompleter 接口
-type ShellCompleter struct{}
+type ShellCompleter struct {
+	lastPrefix string // 记住: 上次按 <tab> 时，用户输入了什么
+	tabCount   int
+	terminal   *readline.Terminal // 用于安全输出 bell 和列表
+	readline   *readline.Instance // 用于刷新显示
+}
 
 func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	s := string(line[:pos])
 
+	// 判断是否连续按 <tab> ==========================
+	// 如果这次输入和上次不一样，说明用户中间打字了，重新计数
+	if s != c.lastPrefix {
+		c.lastPrefix = s
+		c.tabCount = 1
+	} else {
+		// 输入完全一样，说明用户在连续按 <tab>
+		c.tabCount++
+	}
+
 	// 1. 收集所有可能的候选词
 	var candidates []string
 	// 内建命令候选
-	builtins := []string{"echo", "exit"}
+	builtins := []string{"echo", "exit", "type", "pwd", "cd"}
 	for _, cmd := range builtins {
 		if strings.HasPrefix(cmd, s) {
 			candidates = append(candidates, cmd)
@@ -31,31 +47,75 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	externalCmds := findPathCompletions(s)
 	candidates = append(candidates, externalCmds...)
 
-	// 2. 根据候选词构建补全结果
-	var sorted [][]rune
-	for _, cmd := range candidates {
-		// 如果已经完全匹配，追加一个空格
-		if cmd == s {
-			sorted = append(sorted, []rune(" "))
-			return sorted, len(s)
+	// 去重 + 排序
+	seen := make(map[string]bool)
+	unique := make([]string, 0, len(candidates))
+	for _, cand := range candidates {
+		if !seen[cand] {
+			seen[cand] = true
+			unique = append(unique, cand)
 		}
-		// 补全剩余部分，并加上尾随空格
-		remaining := cmd[len(s):] + " "
-		sorted = append(sorted, []rune(remaining))
 	}
+	candidates = unique
+	slices.Sort(candidates)
+	// 2. 根据候选词构建补全结果
+	// condition a: 完全匹配
+	if slices.Contains(candidates, s) {
+		// 补一个空格，方便用户继续输入参数
+		return [][]rune{[]rune(" ")}, len(s)
+	}
+	// condition b: 没有候选
+	if len(candidates) == 0 {
+		if s != "" && c.terminal != nil {
+			c.terminal.Bell()
+		}
+		return nil, 0
+	}
+	// condition c: 多个候选
+	if len(candidates) > 1 {
+		// 找到所有候选词的公共前缀
+		commonPrefix := candidates[0]
+		for _, cand := range candidates[1:] {
+			minLen := len(commonPrefix)
+			if len(cand) < minLen {
+				minLen = len(cand)
+			}
+			i := 0
+			for i < minLen && commonPrefix[i] == cand[i] {
+				i++
+			}
+			commonPrefix = commonPrefix[:i]
+		}
 
-	// sorted列表为空
-	if len(sorted) == 0 && s != "" {
-		// 打印贝尔字符 \x07 (在 Go 中也可以写作 \a)
-		// 注意：需要直接输出到 os.Stdout 刷新终端
-		fmt.Print("\x07")
-		// 返回 nil 和 0，通知 readline 保持原输入不动
+		// 如果公共前缀比当前输入长，则补全到公共前缀
+		if len(commonPrefix) > len(s) {
+			remaining := commonPrefix[len(s):]
+			return [][]rune{[]rune(remaining)}, pos
+		}
+
+		// 如果公共前缀就是当前输入（无法继续补全）
+		if c.tabCount == 1 {
+			if c.terminal != nil {
+				c.terminal.Bell()
+			}
+			return nil, 0
+		}
+		// Print completion list
+		if c.terminal != nil {
+			c.terminal.Print("\r\n" + strings.Join(candidates, " ") + "\r\n")
+		} else {
+			fmt.Println(strings.Join(candidates, " "))
+		}
+		// Force readline to refresh the prompt
+		if c.readline != nil {
+			c.readline.Refresh()
+		}
 		return nil, 0
 	}
 
-	// 返回匹配的补全列表，以及需要替换/追加的起始偏移量（这里是当前光标位置）
-	// 如果有匹配项，返回匹配的补全列表
-	return sorted, pos
+	// condition d: 只剩一个候选， 直接补全剩余部分加空格
+	remaining := candidates[0][len(s):] + " "
+	return [][]rune{[]rune(remaining)}, pos
 }
 
 func main() {
@@ -66,15 +126,19 @@ func main() {
 		"pwd":  true,
 		"cd":   true,
 	}
+	completer := &ShellCompleter{}
+
 	rl, err := readline.NewEx(&readline.Config{
 		Prompt:       "$ ",
-		AutoComplete: &ShellCompleter{},
+		AutoComplete: completer,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "初始化readline失败: %v\n", err)
 		os.Exit(1)
 	}
 	defer rl.Close()
+	completer.terminal = rl.Terminal
+	completer.readline = rl
 	for {
 		line, err := rl.Readline()
 		if err != nil {
@@ -142,12 +206,12 @@ func main() {
 		case "pwd":
 			builtinPwd(out)
 		case "cd":
-			builtinCd(args)
+			builtinCd(cmdArgs, errOut)
 		case "type":
-			if len(args) < 2 {
-				fmt.Println("type: missing argument")
+			if len(cmdArgs) < 2 {
+				fmt.Fprintln(errOut, "type: missing argument")
 			} else {
-				builtinType(args[1], builtins, out, errOut)
+				builtinType(cmdArgs[1], builtins, out, errOut)
 			}
 		default:
 			executeExternalCommand(cmdArgs, builtins, out, errOut)
@@ -234,16 +298,17 @@ func parseArgs(input string) []string {
 	return args
 }
 
-func builtinCd(args []string) {
+func builtinCd(args []string, stderr io.Writer) {
 	if len(args) < 2 {
-		fmt.Println("cd: expected one argument")
+		fmt.Fprintln(stderr, "cd: expected one argument")
 		return
 	}
 	dir := args[1]
 	if strings.HasPrefix(dir, "~") {
 		home := os.Getenv("HOME")
 		if home == "" {
-			fmt.Println("cd: HOME not set")
+			fmt.Fprintln(stderr, "cd: HOME not set")
+			return
 		}
 		if dir == "~" {
 			dir = home
@@ -253,9 +318,9 @@ func builtinCd(args []string) {
 	}
 	if err := os.Chdir(dir); err != nil {
 		if os.IsNotExist(err) {
-			fmt.Printf("cd: %s: No such file or directory\n", dir)
+			fmt.Fprintf(stderr, "cd: %s: No such file or directory\n", dir)
 		} else {
-			fmt.Printf("cd: %s: %v\n", dir, err)
+			fmt.Fprintf(stderr, "cd: %s: %v\n", dir, err)
 		}
 	}
 }
