@@ -488,16 +488,35 @@ func getLastArg(line string) string {
 
 func findFileCompletions(prefix string) []string {
 	var matches []string
-	files, err := os.ReadDir(".")
+	var dir, filePrefix string
+
+	// 路径分割
+	lastSlash := strings.LastIndex(prefix, "/")
+	if lastSlash == -1 {
+		dir = "."
+		filePrefix = prefix
+	} else {
+		dir = prefix[:lastSlash+1] // 包含末尾的 "/"
+		filePrefix = prefix[lastSlash+1:]
+	}
+
+	// 读取 dir 目录
+	files, err := os.ReadDir(dir)
 	if err != nil {
 		return matches
 	}
+
+	// 遍历文件， 匹配 filePrefix
 	for _, file := range files {
 		name := file.Name()
-		if strings.HasPrefix(name, prefix) {
-			matches = append(matches, name)
+		if strings.HasPrefix(name, filePrefix) {
+			if dir == "." {
+				matches = append(matches, name)
+			} else {
+				// 返回完整路径: 目录 + 文件名
+				matches = append(matches, dir+name)
+			}
 		}
 	}
-
 	return matches
 }
