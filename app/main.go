@@ -36,16 +36,24 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 
 	// 1. 收集所有可能的候选词
 	var candidates []string
-	// 内建命令候选
-	builtins := []string{"echo", "exit", "type", "pwd", "cd"}
-	for _, cmd := range builtins {
-		if strings.HasPrefix(cmd, s) {
-			candidates = append(candidates, cmd)
+
+	// 判断是否有空格， 有空格就补文件名， 没有空格就补命令
+	if strings.Contains(s, " ") {
+		// filename completion
+		prefix := getLastArg(s)
+		candidates = findFileCompletions(prefix)
+	} else {
+		// 内建命令候选
+		builtins := []string{"echo", "exit", "type", "pwd", "cd"}
+		for _, cmd := range builtins {
+			if strings.HasPrefix(cmd, s) {
+				candidates = append(candidates, cmd)
+			}
 		}
+		// 外部可执行文件候选
+		externalCmds := findPathCompletions(s)
+		candidates = append(candidates, externalCmds...)
 	}
-	// 外部可执行文件候选
-	externalCmds := findPathCompletions(s)
-	candidates = append(candidates, externalCmds...)
 
 	// 去重 + 排序
 	seen := make(map[string]bool)
@@ -58,64 +66,57 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	}
 	candidates = unique
 	slices.Sort(candidates)
-	// 2. 根据候选词构建补全结果
-	// condition a: 完全匹配
-	if slices.Contains(candidates, s) {
-		// 补一个空格，方便用户继续输入参数
-		return [][]rune{[]rune(" ")}, len(s)
-	}
-	// condition b: 没有候选
+
+	// 处理补全逻辑
 	if len(candidates) == 0 {
 		if s != "" && c.terminal != nil {
 			c.terminal.Bell()
 		}
 		return nil, 0
 	}
-	// condition c: 多个候选
-	if len(candidates) > 1 {
-		// 找到所有候选词的公共前缀
-		commonPrefix := candidates[0]
-		for _, cand := range candidates[1:] {
-			minLen := len(commonPrefix)
-			if len(cand) < minLen {
-				minLen = len(cand)
-			}
-			i := 0
-			for i < minLen && commonPrefix[i] == cand[i] {
-				i++
-			}
-			commonPrefix = commonPrefix[:i]
-		}
-
-		// 如果公共前缀比当前输入长，则补全到公共前缀
-		if len(commonPrefix) > len(s) {
-			remaining := commonPrefix[len(s):]
-			return [][]rune{[]rune(remaining)}, pos
-		}
-
-		// 如果公共前缀就是当前输入（无法继续补全）
-		if c.tabCount == 1 {
-			if c.terminal != nil {
-				c.terminal.Bell()
-			}
-			return nil, 0
-		}
-		// Print completion list
-		if c.terminal != nil {
-			c.terminal.Print("\r\n" + strings.Join(candidates, " ") + "\r\n")
+	//只剩一个候选，直接补全剩余部分并加空格
+	if len(candidates) == 1 {
+		var prefix string
+		if strings.Contains(s, " ") {
+			prefix = getLastArg(s)
 		} else {
-			fmt.Println(strings.Join(candidates, " "))
+			prefix = s
 		}
-		// Force readline to refresh the prompt
-		if c.readline != nil {
-			c.readline.Refresh()
+		remaining := candidates[0][len(prefix):] + " "
+		return [][]rune{[]rune(remaining)}, pos
+	}
+	// 多个候选, 寻找公共前缀
+	commonPrefix := candidates[0]
+	for _, cand := range candidates[1:] {
+		minLen := min(len(cand), len(commonPrefix))
+		i := 0
+		for i < minLen && commonPrefix[i] == cand[i] {
+			i++
+		}
+		commonPrefix = commonPrefix[:i]
+	}
+	if len(commonPrefix) > 0 && len(commonPrefix) > len(getLastArg(s)) {
+		remaining := commonPrefix[len(getLastArg(s)):]
+		return [][]rune{[]rune(remaining)}, pos
+	}
+	// 连续按 <tab> 显示列表
+	if c.tabCount == 1 {
+		if c.terminal != nil {
+			c.terminal.Bell()
 		}
 		return nil, 0
 	}
-
-	// condition d: 只剩一个候选， 直接补全剩余部分加空格
-	remaining := candidates[0][len(s):] + " "
-	return [][]rune{[]rune(remaining)}, pos
+	// Print completion list
+	if c.terminal != nil {
+		c.terminal.Print("\r\n" + strings.Join(candidates, " ") + "\r\n")
+	} else {
+		fmt.Println(strings.Join(candidates, " "))
+	}
+	// Force readline to refresh the prompt
+	if c.readline != nil {
+		c.readline.Refresh()
+	}
+	return nil, 0
 }
 
 func main() {
@@ -477,5 +478,26 @@ func findPathCompletions(partial string) []string {
 			}
 		}
 	}
+	return matches
+}
+
+func getLastArg(line string) string {
+	parts := strings.Split(line, " ")
+	return parts[len(parts)-1]
+}
+
+func findFileCompletions(prefix string) []string {
+	var matches []string
+	files, err := os.ReadDir(".")
+	if err != nil {
+		return matches
+	}
+	for _, file := range files {
+		name := file.Name()
+		if strings.HasPrefix(name, prefix) {
+			matches = append(matches, name)
+		}
+	}
+
 	return matches
 }
