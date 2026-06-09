@@ -82,7 +82,13 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		} else {
 			prefix = s
 		}
-		remaining := candidates[0][len(prefix):] + " "
+
+		// 判断唯一候选是否是目录
+		suffix := " "
+		if info, err := os.Stat(candidates[0]); err == nil && info.IsDir() {
+			suffix = "/"
+		}
+		remaining := candidates[0][len(prefix):] + suffix
 		return [][]rune{[]rune(remaining)}, pos
 	}
 	// 多个候选, 寻找公共前缀
