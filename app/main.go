@@ -13,6 +13,8 @@ import (
 	"github.com/chzyer/readline"
 )
 
+var completionSpecs = make(map[string]string)
+
 // ShellCompleter 实现了 readline.AutoCompleter 接口
 type ShellCompleter struct {
 	lastPrefix string // 记住: 上次按 <tab> 时，用户输入了什么
@@ -248,20 +250,35 @@ func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
 		return
 	}
 
-	// 检查是否是 -p 标志
-	if args[1] == "-p" {
+	flag := args[1]
+	switch flag {
+	case "-C":
+		// 注册补全脚本
+		// 格式: complete -C <script_path> <command>
+		if len(args) < 4 {
+			fmt.Fprintln(stderr, "complete: missing argument")
+			return
+		}
+		scriptPath := args[2]
+		commandName := args[3]
+		completionSpecs[commandName] = scriptPath
+	// 注册成功, 无输出
+	case "-p":
 		if len(args) < 3 {
 			fmt.Fprintln(stderr, "complete: missing argument after -p")
 			return
 		}
 		// 获取命令名
 		commandName := args[2]
-		// 输出错误
-		fmt.Fprintf(stderr, "complete: %s: no completion specification\n", commandName)
-		return
+		if scriptPath, ok := completionSpecs[commandName]; ok {
+			fmt.Fprintf(w, "complete -C '%s' %s\n", scriptPath, commandName)
+		} else {
+			fmt.Fprintf(stderr, "complete: %s: no completion specification\n", commandName)
+		}
+	default:
+		// others flags
+		fmt.Fprintf(stderr, "complete: usage: complete -p <command>\n")
 	}
-	// others flags
-	fmt.Fprintf(stderr, "complete: usage: complete -p <command>\n")
 }
 
 func builtinEcho(args []string, w io.Writer) {
