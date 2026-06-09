@@ -44,7 +44,7 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		candidates = findFileCompletions(prefix)
 	} else {
 		// 内建命令候选
-		builtins := []string{"echo", "exit", "type", "pwd", "cd"}
+		builtins := []string{"echo", "exit", "type", "pwd", "cd", "complete"}
 		for _, cmd := range builtins {
 			if strings.HasPrefix(cmd, s) {
 				candidates = append(candidates, cmd)
@@ -231,10 +231,37 @@ func main() {
 			} else {
 				builtinType(cmdArgs[1], builtins, out, errOut)
 			}
+		case "complete":
+			builtinComplete(cmdArgs, out, errOut)
+
 		default:
 			executeExternalCommand(cmdArgs, builtins, out, errOut)
 		}
 	}
+}
+
+func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
+	// args[0] = "complete"
+	// 检查参数量
+	if len(args) < 2 {
+		fmt.Fprintln(stderr, "complete: missing argument")
+		return
+	}
+
+	// 检查是否是 -p 标志
+	if args[1] == "-p" {
+		if len(args) < 3 {
+			fmt.Fprintln(stderr, "complete: missing argument after -p")
+			return
+		}
+		// 获取命令名
+		commandName := args[2]
+		// 输出错误
+		fmt.Fprintf(stderr, "complete: %s: no completion specification\n", commandName)
+		return
+	}
+	// others flags
+	fmt.Fprintf(stderr, "complete: usage: complete -p <command>\n")
 }
 
 func builtinEcho(args []string, w io.Writer) {
