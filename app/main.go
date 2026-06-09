@@ -137,11 +137,12 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 
 func main() {
 	builtins := map[string]bool{
-		"echo": true,
-		"exit": true,
-		"type": true,
-		"pwd":  true,
-		"cd":   true,
+		"echo":     true,
+		"exit":     true,
+		"type":     true,
+		"pwd":      true,
+		"cd":       true,
+		"complete": true,
 	}
 	completer := &ShellCompleter{}
 
