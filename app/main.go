@@ -112,11 +112,21 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 		return nil, 0
 	}
-	// Print completion list
+
+	// 构建显示列表: 目录加 /. 文件不加
+	displayCandidates := make([]string, len(candidates))
+	for i, cand := range candidates {
+		displayCandidates[i] = cand
+		if info, err := os.Stat(cand); err == nil && info.IsDir() {
+			displayCandidates[i] = cand + "/"
+		}
+	}
+
+	// Print completion list (使用两个空格分隔)
 	if c.terminal != nil {
-		c.terminal.Print("\r\n" + strings.Join(candidates, " ") + "\r\n")
+		c.terminal.Print("\r\n" + strings.Join(displayCandidates, "  ") + "\r\n")
 	} else {
-		fmt.Println(strings.Join(candidates, " "))
+		fmt.Println(strings.Join(displayCandidates, "  "))
 	}
 	// Force readline to refresh the prompt
 	if c.readline != nil {
