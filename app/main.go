@@ -41,9 +41,26 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 
 	// 判断是否有空格， 有空格就补文件名， 没有空格就补命令
 	if strings.Contains(s, " ") {
-		// filename completion
-		prefix := getLastArg(s)
-		candidates = findFileCompletions(prefix)
+		// 提取命令名
+		cmdName := strings.SplitN(s, " ", 2)[0]
+		// 检查是否有注册的 completer
+		if scriptPath, ok := completionSpecs[cmdName]; ok {
+			cmd := exec.Command(scriptPath)
+			output, err := cmd.Output()
+			if err == nil {
+				lines := strings.Split(string(output), "\n")
+				for _, line := range lines {
+					line = strings.TrimSpace(line)
+					if line != "" {
+						candidates = append(candidates, line)
+					}
+				}
+			}
+		} else {
+			// 没有注册 completer, 回退到文件补全
+			prefix := getLastArg(s)
+			candidates = findFileCompletions(prefix)
+		}
 	} else {
 		// 内建命令候选
 		builtins := []string{"echo", "exit", "type", "pwd", "cd", "complete"}
