@@ -60,7 +60,10 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 			}
 
 			// 运行脚本， 传递三个参数
+			compLine := string(line)
+			compPoint := len(s)
 			cmd := exec.Command(scriptPath, cmdName, wordBeingCompleted, previousWord)
+			cmd.Env = append(os.Environ(), "COMP_LINE="+compLine, fmt.Sprintf("COMP_POINT=%d", compPoint))
 			output, err := cmd.Output()
 			if err == nil {
 				lines := strings.SplitSeq(string(output), "\n")
