@@ -81,7 +81,7 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 	} else {
 		// 内建命令候选
-		builtins := []string{"echo", "exit", "type", "pwd", "cd", "complete"}
+		builtins := []string{"echo", "exit", "type", "pwd", "cd", "complete", "jobs"}
 		for _, cmd := range builtins {
 			if strings.HasPrefix(cmd, s) {
 				candidates = append(candidates, cmd)
@@ -180,6 +180,7 @@ func main() {
 		"pwd":      true,
 		"cd":       true,
 		"complete": true,
+		"jobs":     true,
 	}
 	completer := &ShellCompleter{}
 
@@ -270,6 +271,7 @@ func main() {
 			}
 		case "complete":
 			builtinComplete(cmdArgs, out, errOut)
+		case "jobs":
 
 		default:
 			executeExternalCommand(cmdArgs, builtins, out, errOut)
