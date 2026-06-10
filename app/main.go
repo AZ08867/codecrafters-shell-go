@@ -310,6 +310,15 @@ func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
 		} else {
 			fmt.Fprintf(stderr, "complete: %s: no completion specification\n", commandName)
 		}
+	case "-r":
+		// 移除补全规则
+		// 格式: complete -r <command>
+		if len(args) < 3 {
+			fmt.Fprintln(stderr, "complete: missing argument")
+			return
+		}
+		commandName := args[2]
+		delete(completionSpecs, commandName)
 	default:
 		// others flags
 		fmt.Fprintf(stderr, "complete: usage: complete -p <command>\n")
