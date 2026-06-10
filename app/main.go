@@ -45,7 +45,22 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		cmdName, _, _ := strings.Cut(s, " ")
 		// 检查是否有注册的 completer
 		if scriptPath, ok := completionSpecs[cmdName]; ok {
-			cmd := exec.Command(scriptPath)
+			// 提取当前正在补全的词
+			wordBeingCompleted := getLastArg(s)
+
+			// 提取前一个词
+			previousWord := ""
+			// 去掉当前词， 然后取最后一个词
+			trimmed := strings.TrimSuffix(s, wordBeingCompleted)
+			trimmed = strings.TrimSpace(trimmed)
+			// 再从 trimmed 中取最后一个词
+			parts := strings.Fields(trimmed)
+			if len(parts) > 0 {
+				previousWord = parts[len(parts)-1]
+			}
+
+			// 运行脚本， 传递三个参数
+			cmd := exec.Command(scriptPath, cmdName, wordBeingCompleted, previousWord)
 			output, err := cmd.Output()
 			if err == nil {
 				lines := strings.SplitSeq(string(output), "\n")
