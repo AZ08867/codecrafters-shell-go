@@ -42,14 +42,14 @@ func (c *ShellCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	// 判断是否有空格， 有空格就补文件名， 没有空格就补命令
 	if strings.Contains(s, " ") {
 		// 提取命令名
-		cmdName := strings.SplitN(s, " ", 2)[0]
+		cmdName, _, _ := strings.Cut(s, " ")
 		// 检查是否有注册的 completer
 		if scriptPath, ok := completionSpecs[cmdName]; ok {
 			cmd := exec.Command(scriptPath)
 			output, err := cmd.Output()
 			if err == nil {
-				lines := strings.Split(string(output), "\n")
-				for _, line := range lines {
+				lines := strings.SplitSeq(string(output), "\n")
+				for line := range lines {
 					line = strings.TrimSpace(line)
 					if line != "" {
 						candidates = append(candidates, line)
