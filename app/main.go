@@ -17,7 +17,8 @@ type Job struct {
 	Number  int    // 任务编号 [1], [2] ...
 	PID     int    // 进程 ID
 	Command string //命令字符串
-	Precess *os.Process
+	Process *os.Process
+	Status  string
 }
 
 var jobs = make(map[int]*Job) // 全局job列表
@@ -321,6 +322,7 @@ func builtinJobs(w io.Writer) {
 	slices.Sort(numbers)
 
 	// 3. 按顺序输出
+	var doneJobs []int
 	for _, num := range numbers {
 		marker := " "
 		switch num {
@@ -330,8 +332,17 @@ func builtinJobs(w io.Writer) {
 			marker = "-"
 		}
 		job := jobs[num]
-		fmt.Fprintf(w, "[%d]%s  %-24s%s &\n",
-			num, marker, "Running", job.Command)
+		status := "Running"
+		suffix := " &"
+		if job.Status == "Done" {
+			status = "Done"
+			suffix = ""
+			doneJobs = append(doneJobs, num)
+		}
+		fmt.Fprintf(w, "[%d]%s  %-24s%s%s\n", num, marker, status, job.Command, suffix)
+	}
+	for _, num := range doneJobs {
+		delete(jobs, num)
 	}
 }
 
@@ -555,8 +566,13 @@ func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer
 			Number:  nextJobNumber,
 			PID:     cmd.Process.Pid,
 			Command: strings.Join(args, " "),
-			Precess: cmd.Process,
+			Process: cmd.Process,
 		}
+		go func(job *Job) {
+			_, _ = job.Process.Wait() // 等待进程结束
+			job.Status = "Done"       // 无论结果如何，进程已结束
+
+		}(job)
 		jobs[nextJobNumber] = job
 		nextJobNumber++
 		fmt.Fprintf(w, "[%d] %d\n", job.Number, job.PID)
