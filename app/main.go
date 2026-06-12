@@ -13,6 +13,16 @@ import (
 	"github.com/chzyer/readline"
 )
 
+type Job struct {
+	Number  int    // 任务编号 [1], [2] ...
+	PID     int    // 进程 ID
+	Command string //命令字符串
+	Precess *os.Process
+}
+
+var jobs = make(map[int]*Job) // 全局job列表
+var nextJobNumber = 1         // 下一个任务编号
+
 var completionSpecs = make(map[string]string)
 
 // ShellCompleter 实现了 readline.AutoCompleter 接口
@@ -213,6 +223,15 @@ func main() {
 			continue
 		}
 		args := parseArgs(command)
+
+		// 检查是否是后台任务
+		// 检查最后一个token是否是&
+		isBackground := false
+		if len(args) > 0 && args[len(args)-1] == "&" {
+			isBackground = true
+			args = args[:len(args)-1] // remove &
+		}
+
 		// 1. 拆分重定向
 		cmdArgs, redirectFile, hasRedirect, isStderr, isAppend := parseRedirect(args)
 		if len(cmdArgs) == 0 {
@@ -272,9 +291,8 @@ func main() {
 		case "complete":
 			builtinComplete(cmdArgs, out, errOut)
 		case "jobs":
-
 		default:
-			executeExternalCommand(cmdArgs, builtins, out, errOut)
+			executeExternalCommand(cmdArgs, builtins, out, errOut, isBackground)
 		}
 	}
 }
@@ -468,7 +486,7 @@ func isExecutable(path string) bool {
 	return file.Mode().Perm()&0o111 != 0
 }
 
-func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer, stderr io.Writer) {
+func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer, stderr io.Writer, isBackground bool) {
 	if len(args) == 0 {
 		return
 	}
@@ -488,7 +506,26 @@ func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer
 	cmd.Args = append([]string{command}, cmdArgs...)
 	cmd.Stdout = w
 	cmd.Stderr = stderr
-	_ = cmd.Run()
+
+	if isBackground {
+		err := cmd.Start()
+		if err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", command, err)
+			return
+		}
+		job := &Job{
+			Number:  nextJobNumber,
+			PID:     cmd.Process.Pid,
+			Command: strings.Join(args, " "),
+			Precess: cmd.Process,
+		}
+		jobs[nextJobNumber] = job
+		nextJobNumber++
+		fmt.Fprintf(w, "[%d] %d\n", job.Number, job.PID)
+	} else {
+		_ = cmd.Run()
+	}
+
 }
 
 func findExecutable(target string) string {
