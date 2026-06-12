@@ -300,12 +300,7 @@ func main() {
 	}
 }
 
-func reapDoneJobs(w io.Writer) {
-	if len(jobs) == 0 {
-		return
-	}
-	latestNum := 0
-	lastNum := 0
+func getJobMarkers() (latestNum, lastNum int, numbers []int) {
 	for num := range jobs {
 		if num > latestNum {
 			lastNum = latestNum
@@ -314,26 +309,35 @@ func reapDoneJobs(w io.Writer) {
 			lastNum = num
 		}
 	}
-	numbers := make([]int, 0, len(jobs))
+	numbers = make([]int, 0, len(jobs))
 	for num := range jobs {
 		numbers = append(numbers, num)
 	}
 	slices.Sort(numbers)
+	return
+}
+
+func reapDoneJobs(w io.Writer) {
+	if len(jobs) == 0 {
+		return
+	}
+	latestNum, lastNum, numbers := getJobMarkers()
 
 	var doneJobs []int
 	for _, num := range numbers {
 		job := jobs[num]
-		if job.Status == "Done" {
-			marker := " "
-			switch num {
-			case latestNum:
-				marker = "+"
-			case lastNum:
-				marker = "-"
-			}
-			fmt.Fprintf(w, "[%d]%s  %-24s%s\n", num, marker, "Done", job.Command)
-			doneJobs = append(doneJobs, num)
+		if job.Status != "Done" {
+			continue
 		}
+		marker := " "
+		switch num {
+		case latestNum:
+			marker = "+"
+		case lastNum:
+			marker = "-"
+		}
+		fmt.Fprintf(w, "[%d]%s  %-24s%s\n", num, marker, "Done", job.Command)
+		doneJobs = append(doneJobs, num)
 	}
 	for _, num := range doneJobs {
 		delete(jobs, num)
@@ -344,25 +348,8 @@ func builtinJobs(w io.Writer) {
 	if len(jobs) == 0 {
 		return
 	}
-	// 1. 找出最大与次大的number
-	latestNum := 0
-	lastNum := 0
-	for num := range jobs {
-		if num > latestNum {
-			lastNum = latestNum
-			latestNum = num
-		} else if num > lastNum {
-			lastNum = num
-		}
-	}
-	// 2. 收集并排序所有 Number
-	numbers := make([]int, 0, len(jobs))
-	for num := range jobs {
-		numbers = append(numbers, num)
-	}
-	slices.Sort(numbers)
+	latestNum, lastNum, numbers := getJobMarkers()
 
-	// 3. 按顺序输出
 	var doneJobs []int
 	for _, num := range numbers {
 		marker := " "
