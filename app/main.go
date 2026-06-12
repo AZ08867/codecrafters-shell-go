@@ -291,10 +291,30 @@ func main() {
 		case "complete":
 			builtinComplete(cmdArgs, out, errOut)
 		case "jobs":
+			builtinJobs(out)
 		default:
 			executeExternalCommand(cmdArgs, builtins, out, errOut, isBackground)
 		}
 	}
+}
+
+func builtinJobs(w io.Writer) {
+	if len(jobs) == 0 {
+		return
+	}
+	// 找Number最大的(最新的)
+	var latestJob *Job
+	for _, job := range jobs {
+		if latestJob == nil || job.Number > latestJob.Number {
+			latestJob = job
+		}
+	}
+	if latestJob == nil {
+		return
+	}
+
+	// output
+	fmt.Fprintf(w, "[%d]+ %-24s%s &\n", latestJob.Number, "Running", latestJob.Command)
 }
 
 func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
