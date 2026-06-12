@@ -302,19 +302,37 @@ func builtinJobs(w io.Writer) {
 	if len(jobs) == 0 {
 		return
 	}
-	// 找Number最大的(最新的)
-	var latestJob *Job
-	for _, job := range jobs {
-		if latestJob == nil || job.Number > latestJob.Number {
-			latestJob = job
+	// 1. 找出最大与次大的number
+	latestNum := 0
+	lastNum := 0
+	for num := range jobs {
+		if num > latestNum {
+			lastNum = latestNum
+			latestNum = num
+		} else if num > lastNum {
+			lastNum = num
 		}
 	}
-	if latestJob == nil {
-		return
+	// 2. 收集并排序所有 Number
+	numbers := make([]int, 0, len(jobs))
+	for num := range jobs {
+		numbers = append(numbers, num)
 	}
+	slices.Sort(numbers)
 
-	// output
-	fmt.Fprintf(w, "[%d]+ %-24s%s &\n", latestJob.Number, "Running", latestJob.Command)
+	// 3. 按顺序输出
+	for _, num := range numbers {
+		marker := " "
+		switch num {
+		case latestNum:
+			marker = "+"
+		case lastNum:
+			marker = "-"
+		}
+		job := jobs[num]
+		fmt.Fprintf(w, "[%d]%s  %-24s%s &\n",
+			num, marker, "Running", job.Command)
+	}
 }
 
 func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
