@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/chzyer/readline"
 )
@@ -22,7 +23,6 @@ type Job struct {
 }
 
 var jobs = make(map[int]*Job) // 全局job列表
-var nextJobNumber = 1         // 下一个任务编号
 
 var completionSpecs = make(map[string]string)
 
@@ -300,6 +300,17 @@ func main() {
 	}
 }
 
+func allocateJobNumber() int {
+	// 从1开始找， 找到第一个不在 jobs map中的编号
+	num := 1
+	for {
+		if _, exists := jobs[num]; !exists {
+			return num
+		}
+		num++
+	}
+}
+
 func getJobMarkers() (latestNum, lastNum int, numbers []int) {
 	for num := range jobs {
 		if num > latestNum {
@@ -321,6 +332,18 @@ func reapDoneJobs(w io.Writer) {
 	if len(jobs) == 0 {
 		return
 	}
+
+	// 更新所有任务的状态
+	for _, job := range jobs {
+		if job.Status == "Running" && job.Process != nil {
+			if runtime.GOOS != "windows" {
+				if err := job.Process.Signal(syscall.Signal(0)); err != nil {
+					job.Status = "Done"
+				}
+			}
+		}
+	}
+
 	latestNum, lastNum, numbers := getJobMarkers()
 
 	var doneJobs []int
@@ -590,8 +613,9 @@ func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer
 			fmt.Fprintf(stderr, "%s: %v\n", command, err)
 			return
 		}
+		jobNumber := allocateJobNumber()
 		job := &Job{
-			Number:  nextJobNumber,
+			Number:  jobNumber,
 			PID:     cmd.Process.Pid,
 			Command: strings.Join(args, " "),
 			Process: cmd.Process,
@@ -601,8 +625,7 @@ func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer
 			job.Status = "Done"       // 无论结果如何，进程已结束
 
 		}(job)
-		jobs[nextJobNumber] = job
-		nextJobNumber++
+		jobs[jobNumber] = job // 使用分配的编号
 		fmt.Fprintf(w, "[%d] %d\n", job.Number, job.PID)
 	} else {
 		_ = cmd.Run()
