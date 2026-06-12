@@ -207,6 +207,7 @@ func main() {
 	completer.terminal = rl.Terminal
 	completer.readline = rl
 	for {
+		reapDoneJobs(os.Stdout)
 		line, err := rl.Readline()
 		if err != nil {
 			if err == io.EOF {
@@ -296,6 +297,46 @@ func main() {
 		default:
 			executeExternalCommand(cmdArgs, builtins, out, errOut, isBackground)
 		}
+	}
+}
+
+func reapDoneJobs(w io.Writer) {
+	if len(jobs) == 0 {
+		return
+	}
+	latestNum := 0
+	lastNum := 0
+	for num := range jobs {
+		if num > latestNum {
+			lastNum = latestNum
+			latestNum = num
+		} else if num > lastNum {
+			lastNum = num
+		}
+	}
+	numbers := make([]int, 0, len(jobs))
+	for num := range jobs {
+		numbers = append(numbers, num)
+	}
+	slices.Sort(numbers)
+
+	var doneJobs []int
+	for _, num := range numbers {
+		job := jobs[num]
+		if job.Status == "Done" {
+			marker := " "
+			switch num {
+			case latestNum:
+				marker = "+"
+			case lastNum:
+				marker = "-"
+			}
+			fmt.Fprintf(w, "[%d]%s  %-24s%s\n", num, marker, "Done", job.Command)
+			doneJobs = append(doneJobs, num)
+		}
+	}
+	for _, num := range doneJobs {
+		delete(jobs, num)
 	}
 }
 
