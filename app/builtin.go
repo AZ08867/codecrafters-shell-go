@@ -1,0 +1,111 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func builtinEcho(args []string, w io.Writer) {
+	fmt.Fprintln(w, strings.Join(args[1:], " "))
+}
+
+func builtinPwd(w io.Writer) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		fmt.Println("pwd: error")
+		return
+	}
+	fmt.Fprintln(w, cwd)
+}
+
+func builtinCd(args []string, stderr io.Writer) {
+	if len(args) < 2 {
+		fmt.Fprintln(stderr, "cd: expected one argument")
+		return
+	}
+	dir := args[1]
+	if strings.HasPrefix(dir, "~") {
+		home := os.Getenv("HOME")
+		if home == "" {
+			fmt.Fprintln(stderr, "cd: HOME not set")
+			return
+		}
+		if dir == "~" {
+			dir = home
+		} else {
+			dir = filepath.Join(home, dir[1:])
+		}
+	}
+	if err := os.Chdir(dir); err != nil {
+		if os.IsNotExist(err) {
+			fmt.Fprintf(stderr, "cd: %s: No such file or directory\n", dir)
+		} else {
+			fmt.Fprintf(stderr, "cd: %s: %v\n", dir, err)
+		}
+	}
+}
+
+func builtinType(target string, builtins map[string]bool, w io.Writer, stderr io.Writer) {
+	// 1. whether or not builtin
+	if builtins[target] {
+		fmt.Fprintf(w, "%s is a shell builtin\n", target)
+		return
+	}
+
+	if fullPath := findExecutable(target); fullPath != "" {
+		fmt.Fprintf(w, "%s is %s\n", target, fullPath)
+	} else {
+		fmt.Fprintf(stderr, "%s: not found\n", target)
+	}
+}
+
+func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
+	// args[0] = "complete"
+	// 检查参数量
+	if len(args) < 2 {
+		fmt.Fprintln(stderr, "complete: missing argument")
+		return
+	}
+
+	flag := args[1]
+	switch flag {
+	case "-C":
+		// 注册补全脚本
+		// 格式: complete -C <script_path> <command>
+		if len(args) < 4 {
+			fmt.Fprintln(stderr, "complete: missing argument")
+			return
+		}
+		scriptPath := args[2]
+		commandName := args[3]
+		completionSpecs[commandName] = scriptPath
+	// 注册成功, 无输出
+	case "-p":
+		if len(args) < 3 {
+			fmt.Fprintln(stderr, "complete: missing argument after -p")
+			return
+		}
+		// 获取命令名
+		commandName := args[2]
+		if scriptPath, ok := completionSpecs[commandName]; ok {
+			fmt.Fprintf(w, "complete -C '%s' %s\n", scriptPath, commandName)
+		} else {
+			fmt.Fprintf(stderr, "complete: %s: no completion specification\n", commandName)
+		}
+	case "-r":
+		// 移除补全规则
+		// 格式: complete -r <command>
+		if len(args) < 3 {
+			fmt.Fprintln(stderr, "complete: missing argument")
+			return
+		}
+		commandName := args[2]
+		delete(completionSpecs, commandName)
+	default:
+		// others flags
+		fmt.Fprintf(stderr, "complete: usage: complete -p <command>\n")
+	}
+}
