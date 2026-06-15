@@ -111,3 +111,27 @@ func parseRedirect(args []string) (cmdArgs []string, redirectFile string, hasRed
 	}
 	return args, "", false, false, false
 }
+
+func parsePipeline(args []string) ([][]string, bool) {
+	var pipeline [][]string
+	var current []string
+	for _, arg := range args {
+		if arg == "|" {
+			if len(current) == 0 {
+				return nil, false
+			}
+			pipeline = append(pipeline, current)
+			current = nil
+			continue
+		}
+		current = append(current, arg)
+	}
+	if len(pipeline) == 0 {
+		return nil, false
+	}
+	if len(current) == 0 {
+		return nil, false
+	}
+	pipeline = append(pipeline, current)
+	return pipeline, true
+}

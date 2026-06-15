@@ -61,6 +61,11 @@ func main() {
 			args = args[:len(args)-1] // remove &
 		}
 
+		if pipeline, hasPipeline := parsePipeline(args); hasPipeline {
+			executePipeline(pipeline, os.Stderr)
+			continue
+		}
+
 		// 1. 拆分重定向
 		cmdArgs, redirectFile, hasRedirect, isStderr, isAppend := parseRedirect(args)
 		if len(cmdArgs) == 0 {

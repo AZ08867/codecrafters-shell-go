@@ -53,12 +53,12 @@ func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer
 	command := args[0]
 	cmdArgs := args[1:]
 	if builtins[command] {
-		fmt.Printf("%s is a shell builtin\n", command)
+		fmt.Fprintf(w, "%s is a shell builtin\n", command)
 		return
 	}
 	fullPath := findExecutable(command)
 	if fullPath == "" {
-		fmt.Printf("%s: not found\n", command)
+		fmt.Fprintf(stderr, "%s: not found\n", command)
 		return
 	}
 
@@ -89,5 +89,87 @@ func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer
 		fmt.Fprintf(w, "[%d] %d\n", job.Number, job.PID)
 	} else {
 		_ = cmd.Run()
+	}
+}
+
+func executePipeline(segments [][]string, stderr io.Writer) {
+	if len(segments) < 2 {
+		return
+	}
+
+	var previousReader *os.File
+	var commands []*exec.Cmd
+
+	for i, segment := range segments {
+		if len(segment) == 0 {
+			if previousReader != nil {
+				_ = previousReader.Close()
+			}
+			return
+		}
+
+		command := segment[0]
+		cmdArgs := segment[1:]
+		fullPath := findExecutable(command)
+		if fullPath == "" {
+			fmt.Fprintf(stderr, "%s: not found\n", command)
+			if previousReader != nil {
+				_ = previousReader.Close()
+			}
+			return
+		}
+
+		cmd := exec.Command(fullPath, cmdArgs...)
+		cmd.Args = append([]string{command}, cmdArgs...)
+		cmd.Stderr = stderr
+		if previousReader != nil {
+			cmd.Stdin = previousReader
+		}
+
+		var pipeWriter *os.File
+		var nextReader *os.File
+		if i < len(segments)-1 {
+			reader, writer, err := os.Pipe()
+			if err != nil {
+				fmt.Fprintf(stderr, "pipe: %v\n", err)
+				if previousReader != nil {
+					_ = previousReader.Close()
+				}
+				return
+			}
+			cmd.Stdout = writer
+			pipeWriter = writer
+			nextReader = reader
+		} else {
+			cmd.Stdout = os.Stdout
+		}
+
+		if err := cmd.Start(); err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", command, err)
+			if pipeWriter != nil {
+				_ = pipeWriter.Close()
+			}
+			if nextReader != nil {
+				_ = nextReader.Close()
+			}
+			if previousReader != nil {
+				_ = previousReader.Close()
+			}
+			return
+		}
+
+		if pipeWriter != nil {
+			_ = pipeWriter.Close()
+		}
+		if previousReader != nil {
+			_ = previousReader.Close()
+		}
+
+		commands = append(commands, cmd)
+		previousReader = nextReader
+	}
+
+	for _, cmd := range commands {
+		_ = cmd.Wait()
 	}
 }
