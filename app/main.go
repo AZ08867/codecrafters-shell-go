@@ -62,7 +62,7 @@ func main() {
 		}
 
 		if pipeline, hasPipeline := parsePipeline(args); hasPipeline {
-			executePipeline(pipeline, os.Stderr)
+			executePipeline(pipeline, builtins, os.Stderr)
 			continue
 		}
 

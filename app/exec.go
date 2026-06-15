@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 )
 
 func isExecutable(path string) bool {
@@ -92,33 +93,69 @@ func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer
 	}
 }
 
-func executePipeline(segments [][]string, stderr io.Writer) {
+func executePipeline(segments [][]string, builtins map[string]bool, stderr io.Writer) {
 	if len(segments) < 2 {
 		return
 	}
 
 	var previousReader *os.File
 	var commands []*exec.Cmd
+	var builtinWriters []*os.File // 记录内建命令需要关闭的writer
+	var builtinWg sync.WaitGroup
 
 	for i, segment := range segments {
 		if len(segment) == 0 {
-			if previousReader != nil {
-				_ = previousReader.Close()
-			}
+			cleanupPipeline(previousReader, commands, builtinWriters)
 			return
 		}
 
 		command := segment[0]
-		cmdArgs := segment[1:]
+		var stdin io.Reader = os.Stdin
+		if previousReader != nil {
+			stdin = previousReader
+		}
+		hasNext := i < len(segments)-1
+
+		if builtins[command] {
+			var writerFile *os.File
+			var out io.Writer = os.Stdout
+			var nextReader *os.File
+			if hasNext {
+				reader, writer, err := os.Pipe()
+				if err != nil {
+					fmt.Fprintf(stderr, "pipe: %v\n", err)
+					cleanupPipeline(previousReader, commands, builtinWriters)
+					return
+				}
+				writerFile = writer
+				out = writer
+				nextReader = reader
+				builtinWriters = append(builtinWriters, writerFile)
+			}
+
+			builtinWg.Add(1)
+			go func(seg []string, in io.Reader, out io.Writer, closeWriter *os.File) {
+				defer builtinWg.Done()
+				executeBuiltinInPipeline(seg, builtins, in, out, stderr)
+				if closeWriter != nil {
+					closeWriter.Close()
+				}
+				if file, ok := in.(*os.File); ok && file != os.Stdin {
+					file.Close()
+				}
+			}(segment, stdin, out, writerFile)
+
+			previousReader = nextReader
+			continue
+		}
+
 		fullPath := findExecutable(command)
 		if fullPath == "" {
 			fmt.Fprintf(stderr, "%s: not found\n", command)
-			if previousReader != nil {
-				_ = previousReader.Close()
-			}
+			cleanupPipeline(previousReader, commands, builtinWriters)
 			return
 		}
-
+		cmdArgs := segment[1:]
 		cmd := exec.Command(fullPath, cmdArgs...)
 		cmd.Args = append([]string{command}, cmdArgs...)
 		cmd.Stderr = stderr
@@ -128,7 +165,7 @@ func executePipeline(segments [][]string, stderr io.Writer) {
 
 		var pipeWriter *os.File
 		var nextReader *os.File
-		if i < len(segments)-1 {
+		if hasNext {
 			reader, writer, err := os.Pipe()
 			if err != nil {
 				fmt.Fprintf(stderr, "pipe: %v\n", err)
@@ -143,7 +180,6 @@ func executePipeline(segments [][]string, stderr io.Writer) {
 		} else {
 			cmd.Stdout = os.Stdout
 		}
-
 		if err := cmd.Start(); err != nil {
 			fmt.Fprintf(stderr, "%s: %v\n", command, err)
 			if pipeWriter != nil {
@@ -157,7 +193,6 @@ func executePipeline(segments [][]string, stderr io.Writer) {
 			}
 			return
 		}
-
 		if pipeWriter != nil {
 			_ = pipeWriter.Close()
 		}
@@ -169,7 +204,46 @@ func executePipeline(segments [][]string, stderr io.Writer) {
 		previousReader = nextReader
 	}
 
+	builtinWg.Wait()
 	for _, cmd := range commands {
 		_ = cmd.Wait()
 	}
+}
+
+// 统一清理函数
+func cleanupPipeline(previousReader *os.File, commands []*exec.Cmd, writers []*os.File) {
+	if previousReader != nil {
+		previousReader.Close()
+	}
+	for _, cmd := range commands {
+		if cmd.Process != nil {
+			cmd.Process.Kill()
+		}
+	}
+	for _, w := range writers {
+		w.Close()
+	}
+}
+
+func executeBuiltinInPipeline(args []string, builtins map[string]bool, stdin io.Reader, stdout io.Writer, stderr io.Writer) {
+	cmd := args[0]
+	switch cmd {
+	case "echo":
+		builtinEcho(args, stdout)
+	case "pwd":
+		builtinPwd(stdout)
+	case "type":
+		if len(args) < 2 {
+			fmt.Fprintln(stderr, "type: missing argument")
+		} else {
+			builtinType(args[1], builtins, stdout, stderr)
+		}
+	case "complete":
+		builtinComplete(args, stdout, stderr)
+	case "jobs":
+		builtinJobs(stdout)
+	case "cd":
+		builtinCd(args, stderr)
+	}
+
 }
