@@ -80,6 +80,7 @@ func executeExternalCommand(args []string, builtins map[string]bool, w io.Writer
 			PID:     cmd.Process.Pid,
 			Command: strings.Join(args, " "),
 			Process: cmd.Process,
+			Status:  "Running",
 		}
 		go func(job *Job) {
 			_, _ = job.Process.Wait() // 等待进程结束
