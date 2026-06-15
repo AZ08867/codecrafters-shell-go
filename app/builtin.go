@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -16,10 +17,31 @@ func addHistory(command string) {
 	}
 }
 
-func builtinHistory(w io.Writer) {
-	for i, h := range historyList {
-		fmt.Fprintf(w, "%5d %s\n", i+1, h)
+func builtinHistory(args []string, w io.Writer) {
+	// show all by default
+	count := len(historyList)
+
+	// 如果有参数，解析为显示条数
+	if len(args) > 1 {
+		n, err := strconv.Atoi(args[1])
+		if err != nil || n < 0 {
+			fmt.Fprintln(w, "history: invalid argument")
+			return
+		}
+		count = n
 	}
+
+	// 计算起始索引: 显示最后 count 条
+	start := 0
+	if count < len(historyList) {
+		start = len(historyList) - count
+	}
+
+	// 编号从 1 开始，保持连续
+	for i := start; i < len(historyList); i++ {
+		fmt.Fprintf(w, "%5d %s\n", i+1, historyList[i])
+	}
+
 }
 
 func builtinEcho(args []string, w io.Writer) {
