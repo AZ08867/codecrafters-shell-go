@@ -8,6 +8,20 @@ import (
 	"strings"
 )
 
+var historyList []string
+
+func addHistory(command string) {
+	if command != "" {
+		historyList = append(historyList, command)
+	}
+}
+
+func builtinHistory(w io.Writer) {
+	for i, h := range historyList {
+		fmt.Fprintf(w, "%5d %s\n", i+1, h)
+	}
+}
+
 func builtinEcho(args []string, w io.Writer) {
 	fmt.Fprintln(w, strings.Join(args[1:], " "))
 }
@@ -109,3 +123,10 @@ func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
 		fmt.Fprintf(stderr, "complete: usage: complete -p <command>\n")
 	}
 }
+
+// func builtinHistory(w io.Writer) {
+// 	for i, h := range history {
+// 		fmt.Fprintf()
+//
+// 	}
+// }

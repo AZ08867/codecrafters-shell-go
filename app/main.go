@@ -51,6 +51,9 @@ func main() {
 		if command == "" {
 			continue
 		}
+
+		// 记录历史
+		addHistory(command)
 		args := parseArgs(command)
 
 		// 检查是否是后台任务
@@ -126,6 +129,8 @@ func main() {
 			builtinComplete(cmdArgs, out, errOut)
 		case "jobs":
 			builtinJobs(out)
+		case "history":
+			builtinHistory(out)
 		default:
 			executeExternalCommand(cmdArgs, builtins, out, errOut, isBackground)
 		}
