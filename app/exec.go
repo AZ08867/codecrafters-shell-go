@@ -137,7 +137,7 @@ func executePipeline(segments [][]string, builtins map[string]bool, stderr io.Wr
 			builtinWg.Add(1)
 			go func(seg []string, in io.Reader, out io.Writer, closeWriter *os.File) {
 				defer builtinWg.Done()
-				executeBuiltinInPipeline(seg, builtins, in, out, stderr)
+				executeBuiltinInPipeline(seg, builtins, out, stderr)
 				if closeWriter != nil {
 					closeWriter.Close()
 				}
@@ -226,7 +226,7 @@ func cleanupPipeline(previousReader *os.File, commands []*exec.Cmd, writers []*o
 	}
 }
 
-func executeBuiltinInPipeline(args []string, builtins map[string]bool, stdin io.Reader, stdout io.Writer, stderr io.Writer) {
+func executeBuiltinInPipeline(args []string, builtins map[string]bool, stdout, stderr io.Writer) {
 	cmd := args[0]
 	switch cmd {
 	case "echo":
