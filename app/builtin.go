@@ -206,3 +206,26 @@ func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
 		fmt.Fprintf(stderr, "complete: usage: complete -p <command>\n")
 	}
 }
+
+func loadHistoryFromFile(filePath string) {
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return // 文件不存在不报错
+	}
+	lines := strings.SplitSeq(string(data), "\n")
+	for line := range lines {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			historyList = append(historyList, line)
+		}
+	}
+	historyOffset = len(historyList)
+}
+
+func saveHistoryToFile(filePath string) {
+	content := strings.Join(historyList, "\n")
+	if len(historyList) > 0 {
+		content += "\n"
+	}
+	_ = os.WriteFile(filePath, []byte(content), 0644)
+}

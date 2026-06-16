@@ -22,6 +22,11 @@ func main() {
 	}
 	completer := &ShellCompleter{}
 
+	// 启动时加载历史
+	if histFile := os.Getenv("HISTFILE"); histFile != "" {
+		loadHistoryFromFile(histFile)
+	}
+
 	rl, err := readline.NewEx(&readline.Config{
 		Prompt:       "$ ",
 		AutoComplete: completer,
@@ -112,6 +117,9 @@ func main() {
 		// 3. 执行命令， 把输出给outfile
 		switch cmd {
 		case "exit":
+			if histFile := os.Getenv("HISTFILE"); histFile != "" {
+				saveHistoryToFile(histFile)
+			}
 			return
 		case "echo":
 			builtinEcho(cmdArgs, out)
