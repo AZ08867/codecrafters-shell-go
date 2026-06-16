@@ -18,6 +18,8 @@ func addHistory(command string) {
 }
 
 func builtinHistory(args []string, w io.Writer, stderr io.Writer) {
+	// handle history -a <path_to_history_file>
+
 	// handle history -w <file>
 	if len(args) > 2 && args[1] == "-w" {
 		filePath := args[2]
@@ -181,10 +183,3 @@ func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
 		fmt.Fprintf(stderr, "complete: usage: complete -p <command>\n")
 	}
 }
-
-// func builtinHistory(w io.Writer) {
-// 	for i, h := range history {
-// 		fmt.Fprintf()
-//
-// 	}
-// }
