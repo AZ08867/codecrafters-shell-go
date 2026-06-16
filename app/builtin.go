@@ -18,6 +18,26 @@ func addHistory(command string) {
 }
 
 func builtinHistory(args []string, w io.Writer, stderr io.Writer) {
+	// handle history -w <file>
+	if len(args) > 2 && args[1] == "-w" {
+		filePath := args[2]
+		content := strings.Join(historyList, "\n")
+		if len(historyList) > 0 {
+			content += "\n"
+		}
+		err := os.WriteFile(filePath, []byte(content), 0644) // 普通文件0644; 脚本文件0755
+		// | 位   | 八进制值 | 二进制   | 含义                            |
+		// | --- | ---- | ----- | ----------------------------- |
+		// | `0` | —    | —     | 前缀，表示这是八进制数                   |
+		// | `6` | 4+2  | `110` | **所有者**（owner）：可读 + 可写（`rw-`） |
+		// | `4` | 4    | `100` | **组**（group）：只读（`r--`）        |
+		// | `4` | 4    | `100` | **其他人**（others）：只读（`r--`）     |
+		if err != nil {
+			fmt.Fprintf(stderr, "history: %v\n", err)
+		}
+		return
+	}
+
 	// handle history -r <file>
 	if len(args) > 2 && args[1] == "-r" {
 		filePath := args[2]
