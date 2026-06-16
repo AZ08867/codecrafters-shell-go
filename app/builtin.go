@@ -10,6 +10,7 @@ import (
 )
 
 var historyList []string
+var historyOffset int // 记录上次写入/读取文件时的长度
 
 func addHistory(command string) {
 	if command != "" {
@@ -18,7 +19,24 @@ func addHistory(command string) {
 }
 
 func builtinHistory(args []string, w io.Writer, stderr io.Writer) {
-	// handle history -a <path_to_history_file>
+	// handle history -r <file>
+	if len(args) > 2 && args[1] == "-r" {
+		filePath := args[2]
+		data, err := os.ReadFile(filePath)
+		if err != nil {
+			fmt.Fprintf(stderr, "history: %v\n", err)
+			return
+		}
+		lines := strings.SplitSeq(string(data), "\n")
+		for line := range lines {
+			line = strings.TrimSpace(line)
+			if line != "" {
+				historyList = append(historyList, line)
+			}
+		}
+		historyOffset = len(historyList) // 读取的文件内容视为已同步
+		return
+	}
 
 	// handle history -w <file>
 	if len(args) > 2 && args[1] == "-w" {
@@ -37,24 +55,29 @@ func builtinHistory(args []string, w io.Writer, stderr io.Writer) {
 		if err != nil {
 			fmt.Fprintf(stderr, "history: %v\n", err)
 		}
+		historyOffset = len(historyList) // 全部已同步
 		return
 	}
 
-	// handle history -r <file>
-	if len(args) > 2 && args[1] == "-r" {
+	// handle history -a <path_to_history_file>
+	if len(args) > 2 && args[1] == "-a" {
 		filePath := args[2]
-		data, err := os.ReadFile(filePath)
-		if err != nil {
-			fmt.Fprintf(stderr, "history: %v\n", err)
-			return
-		}
-		lines := strings.SplitSeq(string(data), "\n")
-		for line := range lines {
-			line = strings.TrimSpace(line)
-			if line != "" {
-				historyList = append(historyList, line)
+		newCommand := historyList[historyOffset:] //只取上次同步后新增的
+		if len(newCommand) > 0 {
+			content := strings.Join(newCommand, "\n") + "\n"
+			f, err := os.OpenFile(filePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+			if err != nil {
+				fmt.Fprintf(stderr, "history: %v\n", err)
+				return
+			}
+			defer f.Close()
+			_, err = f.WriteString(content)
+			if err != nil {
+				fmt.Fprintf(stderr, "history: %v\n", err)
+				return
 			}
 		}
+		historyOffset = len(historyList) // 更新同步位置
 		return
 	}
 
