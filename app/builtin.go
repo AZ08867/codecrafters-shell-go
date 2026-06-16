@@ -105,6 +105,29 @@ func builtinHistory(args []string, w io.Writer, stderr io.Writer) {
 	}
 }
 
+func loadHistoryFromFile(filePath string) {
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return // 文件不存在不报错
+	}
+	lines := strings.SplitSeq(string(data), "\n")
+	for line := range lines {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			historyList = append(historyList, line)
+		}
+	}
+	historyOffset = len(historyList)
+}
+
+func saveHistoryToFile(filePath string) {
+	content := strings.Join(historyList, "\n")
+	if len(historyList) > 0 {
+		content += "\n"
+	}
+	_ = os.WriteFile(filePath, []byte(content), 0644)
+}
+
 func builtinEcho(args []string, w io.Writer) {
 	fmt.Fprintln(w, strings.Join(args[1:], " "))
 }
@@ -207,25 +230,6 @@ func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
 	}
 }
 
-func loadHistoryFromFile(filePath string) {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return // 文件不存在不报错
-	}
-	lines := strings.SplitSeq(string(data), "\n")
-	for line := range lines {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			historyList = append(historyList, line)
-		}
-	}
-	historyOffset = len(historyList)
-}
+func builtinDeclare() {
 
-func saveHistoryToFile(filePath string) {
-	content := strings.Join(historyList, "\n")
-	if len(historyList) > 0 {
-		content += "\n"
-	}
-	_ = os.WriteFile(filePath, []byte(content), 0644)
 }
