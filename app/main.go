@@ -19,6 +19,7 @@ func main() {
 		"complete": true,
 		"jobs":     true,
 		"history":  true,
+		"declare":  true,
 	}
 	completer := &ShellCompleter{}
 
@@ -139,6 +140,7 @@ func main() {
 			builtinJobs(out)
 		case "history":
 			builtinHistory(cmdArgs, out, errOut)
+		case "declare":
 		default:
 			executeExternalCommand(cmdArgs, builtins, out, errOut, isBackground)
 		}
