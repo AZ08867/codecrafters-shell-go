@@ -233,16 +233,29 @@ func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
 var shellVars = make(map[string]string)
 
 func builtinDeclare(args []string, w io.Writer, stderr io.Writer) {
-	if len(args) < 3 || args[1] != "-p" {
-		fmt.Fprintln(stderr, "declare: usage: declare -p NAME")
-		return
-	}
-	name := args[2]
-	if _, exists := shellVars[name]; !exists {
-		fmt.Fprintf(stderr, "declare: %s: not found\n", name)
+	// condition 1: declare -p NAME
+
+	if len(args) >= 3 && args[1] == "-p" {
+		name := args[2]
+		if val, exists := shellVars[name]; exists {
+			fmt.Fprintf(w, "declare -- %s=\"%s\"\n", name, val)
+
+		} else {
+			fmt.Fprintf(stderr, "declare: %s: not found\n", name)
+		}
 		return
 	}
 
-	//todo 变量存在时输出描述（后续阶段实现）
-	fmt.Fprintf(w, "declare -- %s=\"%s\"\n", name, shellVars[name])
+	// condition 2: declare NAME=VALUE
+	if len(args) >= 2 {
+		assignment := args[1]
+		name, val, found := strings.Cut(assignment, "=")
+		if found {
+			shellVars[name] = val
+			return // 存储成功 无输出
+		}
+	}
+
+	// 参数不够或格式不对
+	fmt.Fprintln(stderr, "declare: usage: declare NAME=VALUE or declare -p NAME")
 }
