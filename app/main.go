@@ -141,7 +141,7 @@ func main() {
 		case "history":
 			builtinHistory(cmdArgs, out, errOut)
 		case "declare":
-			builtinDeclare()
+			builtinDeclare(cmdArgs, out, errOut)
 		default:
 			executeExternalCommand(cmdArgs, builtins, out, errOut, isBackground)
 		}

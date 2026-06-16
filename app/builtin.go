@@ -230,6 +230,19 @@ func builtinComplete(args []string, w io.Writer, stderr io.Writer) {
 	}
 }
 
-func builtinDeclare() {
+var shellVars = make(map[string]string)
 
+func builtinDeclare(args []string, w io.Writer, stderr io.Writer) {
+	if len(args) < 3 || args[1] != "-p" {
+		fmt.Fprintln(stderr, "declare: usage: declare -p NAME")
+		return
+	}
+	name := args[2]
+	if _, exists := shellVars[name]; !exists {
+		fmt.Fprintf(stderr, "declare: %s: not found\n", name)
+		return
+	}
+
+	//todo 变量存在时输出描述（后续阶段实现）
+	fmt.Fprintf(w, "declare -- %s=\"%s\"\n", name, shellVars[name])
 }
