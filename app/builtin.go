@@ -237,6 +237,10 @@ func builtinDeclare(args []string, w io.Writer, stderr io.Writer) {
 
 	if len(args) >= 3 && args[1] == "-p" {
 		name := args[2]
+		if !inValidIdentifier(name) {
+			fmt.Fprintf(stderr, "declare: `%s': not a valid identifier\n", name)
+			return
+		}
 		if val, exists := shellVars[name]; exists {
 			fmt.Fprintf(w, "declare -- %s=\"%s\"\n", name, val)
 
@@ -251,6 +255,9 @@ func builtinDeclare(args []string, w io.Writer, stderr io.Writer) {
 		assignment := args[1]
 		name, val, found := strings.Cut(assignment, "=")
 		if found {
+			if !inValidIdentifier(name) {
+				fmt.Fprintf(stderr, "declare: `%s=%s': not a valid identifier\n", name, val)
+			}
 			shellVars[name] = val
 			return // 存储成功 无输出
 		}
@@ -258,4 +265,25 @@ func builtinDeclare(args []string, w io.Writer, stderr io.Writer) {
 
 	// 参数不够或格式不对
 	fmt.Fprintln(stderr, "declare: usage: declare NAME=VALUE or declare -p NAME")
+}
+
+func inValidIdentifier(name string) bool {
+	if len(name) == 0 {
+		return false
+	}
+	// 首字符: 字母或下划线
+	first := name[0]
+	// todo 正则?
+	if !((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z') || first == '_') {
+		return false
+	}
+
+	// 其余: 字母、数字、下划线
+	for i := 1; i < len(name); i++ {
+		ch := name[i]
+		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_') {
+			return false
+		}
+	}
+	return true
 }
