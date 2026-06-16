@@ -130,7 +130,7 @@ func main() {
 		case "jobs":
 			builtinJobs(out)
 		case "history":
-			builtinHistory(cmdArgs, out)
+			builtinHistory(cmdArgs, out, errOut)
 		default:
 			executeExternalCommand(cmdArgs, builtins, out, errOut, isBackground)
 		}

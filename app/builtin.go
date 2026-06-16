@@ -17,8 +17,26 @@ func addHistory(command string) {
 	}
 }
 
-func builtinHistory(args []string, w io.Writer) {
-	// show all by default
+func builtinHistory(args []string, w io.Writer, stderr io.Writer) {
+	// handle history -r <file>
+	if len(args) > 2 && args[1] == "-r" {
+		filePath := args[2]
+		data, err := os.ReadFile(filePath)
+		if err != nil {
+			fmt.Fprintf(stderr, "history: %v\n", err)
+			return
+		}
+		lines := strings.SplitSeq(string(data), "\n")
+		for line := range lines {
+			line = strings.TrimSpace(line)
+			if line != "" {
+				historyList = append(historyList, line)
+			}
+		}
+		return
+	}
+
+	// handle history <n> or history
 	count := len(historyList)
 
 	// 如果有参数，解析为显示条数
@@ -36,12 +54,10 @@ func builtinHistory(args []string, w io.Writer) {
 	if count < len(historyList) {
 		start = len(historyList) - count
 	}
-
 	// 编号从 1 开始，保持连续
 	for i := start; i < len(historyList); i++ {
 		fmt.Fprintf(w, "%5d %s\n", i+1, historyList[i])
 	}
-
 }
 
 func builtinEcho(args []string, w io.Writer) {
