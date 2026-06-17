@@ -272,18 +272,69 @@ func inValidIdentifier(name string) bool {
 		return false
 	}
 	// 首字符: 字母或下划线
-	first := name[0]
-	// todo 正则?
-	if !((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z') || first == '_') {
+	if !isVarNameStart(name[0]) {
 		return false
 	}
-
 	// 其余: 字母、数字、下划线
 	for i := 1; i < len(name); i++ {
-		ch := name[i]
-		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_') {
+		if !isVarNameChar(name[i]) {
 			return false
 		}
 	}
 	return true
+}
+
+func expandVariables(args []string) []string {
+	var result []string
+	for _, arg := range args {
+		result = append(result, expandSingleArg(arg))
+
+	}
+	return result
+}
+
+func expandSingleArg(arg string) string {
+	var result strings.Builder
+	i := 0
+	for i < len(arg) {
+		// 找到下一个 $
+		dollarIdx := strings.IndexByte(arg[i:], '$')
+		if dollarIdx == -1 {
+			// 没有 $ 了，剩余部分直接写入
+			result.WriteString(arg[i:])
+			break
+		}
+		dollarIdx += i // 转成绝对索引
+
+		// 把 $ 之前的部分写入
+		result.WriteString(arg[i:dollarIdx])
+
+		// 从 $ 后面开始解析变量名
+		j := dollarIdx + 1
+		if j < len(arg) && isVarNameStart(arg[j]) {
+			j++ // 首字符已确认合法
+			for j < len(arg) && isVarNameChar(arg[j]) {
+				j++ // 继续后续字符
+			}
+			name := arg[dollarIdx+1 : j]
+			if val, exists := shellVars[name]; exists {
+				result.WriteString(val)
+			}
+			// 变量不存在 → 替换成空字符串（不写）
+			i = j
+		} else {
+			// $ 后面不是合法变量开头，保留这个 $
+			result.WriteByte('$')
+			i = dollarIdx + 1
+		}
+	}
+	return result.String()
+}
+
+func isVarNameStart(ch byte) bool {
+	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
+}
+
+func isVarNameChar(ch byte) bool {
+	return isVarNameStart(ch) || (ch >= '0' && ch <= '9')
 }

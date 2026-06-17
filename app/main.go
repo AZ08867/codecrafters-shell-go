@@ -62,6 +62,9 @@ func main() {
 		addHistory(command)
 		args := parseArgs(command)
 
+		// 变量替换 (new append)
+		args = expandVariables(args)
+
 		// 检查是否是后台任务
 		// 检查最后一个token是否是&
 		isBackground := false
