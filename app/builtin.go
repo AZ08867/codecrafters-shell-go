@@ -310,8 +310,25 @@ func expandSingleArg(arg string) string {
 		result.WriteString(arg[i:dollarIdx])
 
 		// 从 $ 后面开始解析变量名
+		// 判断是 ${VAR} 还是 $VAR
 		j := dollarIdx + 1
-		if j < len(arg) && isVarNameStart(arg[j]) {
+		if j < len(arg) && arg[j] == '{' {
+			// ${VAR} 形式
+			closeIdx := strings.IndexByte(arg[j+1:], '}')
+			if closeIdx == -1 {
+				// 没有匹配的 } 保持原样
+				result.WriteByte('$')
+				i = dollarIdx + 1
+				continue
+			}
+			closeIdx += j + 1 // 转换为绝对索引
+			name := arg[j+1 : closeIdx]
+			if val, exists := shellVars[name]; exists {
+				result.WriteString(val)
+			}
+			i = closeIdx + 1
+		} else if j < len(arg) && isVarNameStart(arg[j]) {
+			// $VAR 形式
 			j++ // 首字符已确认合法
 			for j < len(arg) && isVarNameChar(arg[j]) {
 				j++ // 继续后续字符
@@ -323,7 +340,7 @@ func expandSingleArg(arg string) string {
 			// 变量不存在 → 替换成空字符串（不写）
 			i = j
 		} else {
-			// $ 后面不是合法变量开头，保留这个 $
+			// $ 后面既不是合法变量开头也不是 {，保留这个 $
 			result.WriteByte('$')
 			i = dollarIdx + 1
 		}
