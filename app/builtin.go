@@ -287,8 +287,10 @@ func inValidIdentifier(name string) bool {
 func expandVariables(args []string) []string {
 	var result []string
 	for _, arg := range args {
-		result = append(result, expandSingleArg(arg))
-
+		expanded := expandSingleArg(arg)
+		if expanded != "" {
+			result = append(result, expandSingleArg(arg))
+		}
 	}
 	return result
 }
